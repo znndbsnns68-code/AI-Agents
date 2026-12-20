@@ -1,17 +1,23 @@
-from agent import AIAgent
+from agent import run_agent
 
-def start():
-    agent = AIAgent("AI Assistant")
-
-    print("مرحباً بك في نظام الوكلاء الذكي!")
+def main():
+    print("مرحباً بك في نظام AI-Agents")
+    print("اكتب سؤالك، أو اكتب exit للخروج.")
 
     while True:
-        task = input("اكتب مهمتك (أو exit للخروج): ")
+        prompt = input("\nأنت: ")
 
-        if task.lower() == "exit":
+        if prompt.lower() == "exit":
+            print("تم إيقاف النظام.")
             break
 
-        agent.run(task)
+        try:
+            answer = run_agent(prompt)
+            print("\nالمساعد:", answer)
+
+        except Exception as e:
+            print("حدث خطأ:", e)
+
 
 if __name__ == "__main__":
-    start()
+    main()
