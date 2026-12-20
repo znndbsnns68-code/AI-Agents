@@ -1,17 +1,12 @@
-class AIAgent:
-    def __init__(self, name):
-        self.name = name
+from google import genai
+from config import GEMINI_API_KEY
 
-    def think(self, task):
-        print(f"الوكيل {self.name} يستقبل المهمة:")
-        print(task)
+client = genai.Client(api_key=GEMINI_API_KEY)
 
-    def run(self, task):
-        print("جاري تنفيذ المهمة...")
-        self.think(task)
-        print("انتهت المهمة بنجاح!")
+def run_agent(prompt):
+    response = client.models.generate_content(
+        model="gemini-3.5-flash-lite",
+        contents=prompt
+    )
 
-
-if __name__ == "__main__":
-    agent = AIAgent("المساعد الذكي")
-    agent.run("تشغيل أول وكيل ذكاء اصطناعي")
+    return response.text
