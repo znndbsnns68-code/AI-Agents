@@ -11,25 +11,30 @@ conversation_history = []
 
 def run_agent(prompt):
 
-    # تحديد ما إذا كان السؤال يحتاج إلى بحث
     decision = client.models.generate_content(
         model="gemini-3.5-flash-lite",
         contents=f"""
-        حدد هل السؤال يحتاج إلى بحث عن معلومات حديثة من الإنترنت.
+حدد نوع السؤال.
 
-        أجب بكلمة واحدة فقط:
-        SEARCH إذا كان يحتاج إلى معلومات حديثة أو أخبار أو أسعار حالية.
-        CHAT إذا كان سؤالاً عادياً أو شرحاً عاماً.
+أجب بكلمة واحدة فقط:
+SEARCH إذا كان يحتاج إلى معلومات حديثة من الإنترنت.
+CHAT إذا كان سؤالاً عادياً.
 
-        السؤال: {prompt}
-        """
+السؤال: {prompt}
+"""
     )
 
-    if "SEARCH" in decision.text.upper():
+    choice = decision.text.strip().upper()
 
-        print("تم اختيار وكيل البحث...")
+    if choice == "SEARCH":
 
-        answer = search_agent(prompt)
+        print("اختيار وكيل البحث...")
+
+        result = search_agent(prompt)
+        answer = result["answer"]
+
+        if not result["searched"]:
+            print("تنبيه: لم يتم التحقق من المعلومات عبر الإنترنت.")
 
         conversation_history.append({
             "role": "user",
@@ -43,7 +48,6 @@ def run_agent(prompt):
 
         return answer
 
-    # المحادثة العادية
     conversation_history.append({
         "role": "user",
         "parts": [{"text": prompt}]
