@@ -6,7 +6,7 @@ client = genai.Client(api_key=GEMINI_API_KEY)
 
 def search_agent(question):
     response = client.models.generate_content(
-        model="gemini-2.5-flash",
+        model="gemini-3.5-flash-lite",
         contents=question,
         config=types.GenerateContentConfig(
             tools=[
