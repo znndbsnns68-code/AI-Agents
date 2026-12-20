@@ -8,9 +8,9 @@ client = genai.Client(api_key=GEMINI_API_KEY)
 
 def search_agent(question):
 
-    try:
-        print("جاري البحث عبر Google Search...")
+    print("جاري البحث عبر Google Search...")
 
+    try:
         response = client.models.generate_content(
             model="gemini-3.5-flash-lite",
             contents=question,
@@ -23,30 +23,32 @@ def search_agent(question):
             )
         )
 
-        print("\nنتيجة البحث:")
-        print(response.text)
+        answer = response.text or "لم يتم العثور على إجابة."
 
         metadata = response.candidates[0].grounding_metadata
 
         if metadata and metadata.grounding_chunks:
-            print("\nالمصادر:")
+            print("\nمصادر البحث:")
             for chunk in metadata.grounding_chunks:
                 if chunk.web:
                     print(chunk.web.title)
                     print(chunk.web.uri)
 
-        return response.text
+            return {
+                "answer": answer,
+                "searched": True
+            }
+
+        return {
+            "answer": answer,
+            "searched": False
+        }
 
     except Exception as e:
-        print("\nتعذر البحث المباشر.")
-        print("سيتم استخدام Gemini بدون بحث.")
+        print("تعذر البحث المباشر.")
+        print("سبب الخطأ:", str(e))
 
-        response = client.models.generate_content(
-            model="gemini-3.5-flash-lite",
-            contents=question
-        )
-
-        print("\nإجابة Gemini:")
-        print(response.text)
-
-        return response.text
+        return {
+            "answer": "تعذر إجراء البحث المباشر حالياً. يرجى المحاولة لاحقاً.",
+            "searched": False
+        }
