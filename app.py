@@ -6,6 +6,7 @@ import streamlit as st
 from google import genai
 
 from config import GEMINI_MODEL, get_api_key
+from gemini_resilience import generate_content
 from agent import run_agent
 from search_agent import search_agent
 from coding_agent import coding_agent
@@ -130,7 +131,7 @@ if prompt:
                     client = genai.Client(api_key=get_api_key())
                     contents = list(st.session_state.chat_history[-20:])
                     contents.append({"role": "user", "parts": [{"text": prompt}]})
-                    response = client.models.generate_content(
+                    response = generate_content(client,
                         model=GEMINI_MODEL,
                         contents=contents,
                     )
