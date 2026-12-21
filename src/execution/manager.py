@@ -26,6 +26,10 @@ class ExecutionManager:
             raise TypeError("adapter must implement ExecutionAdapter")
         self._adapter = adapter if adapter is not None else DisabledExecutionAdapter()
 
+    @property
+    def is_disabled(self) -> bool:
+        return isinstance(self._adapter, DisabledExecutionAdapter)
+
     def execute(
         self,
         source_code: str,
