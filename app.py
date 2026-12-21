@@ -1,5 +1,6 @@
 """Arabic Streamlit dashboard for the four AI agents."""
 import logging
+import re
 
 import streamlit as st
 from google import genai
@@ -149,12 +150,22 @@ if prompt:
         st.session_state.messages.append({
             "role": "assistant", "content": answer, "agent": used_agent
         })
-    except Exception:
-        # Keep credentials, provider responses, and stack traces out of the UI.
+    except Exception as exc:
+        # Keep credentials and stack traces out of the UI while showing a
+        # redacted provider error that helps diagnose deployment issues.
         logger.exception("Agent request failed")
         safe_message = "تعذر تنفيذ الطلب حالياً. تحقق من الاتصال والإعدادات ثم حاول مجدداً."
+        detail = str(exc) or type(exc).__name__
+        detail = re.sub(r"AIza[0-9A-Za-z_-]{20,}", "[مخفي]", detail)
+        detail = re.sub(
+            r"(?i)(api[_-]?key|authorization|token|key)\s*[:=]\s*[\"']?([^\"'\s,}]+)",
+            r"\1=[مخفي]",
+            detail,
+        )
+        detail = detail[:400]
         with st.chat_message("assistant"):
             st.error(safe_message)
+            st.caption(f"تفاصيل تقنية (بعد إخفاء البيانات الحساسة): {detail}")
         st.session_state.messages.append({
             "role": "assistant", "content": safe_message, "agent": "النظام"
         })
