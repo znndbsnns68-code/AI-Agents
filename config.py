@@ -7,11 +7,23 @@ load_dotenv()
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
 
+
 def get_api_key() -> str:
-    """Return the API key or raise a helpful setup error."""
-    if not GEMINI_API_KEY:
+    """Read the Gemini key from environment variables or Streamlit secrets."""
+    api_key = os.getenv("GEMINI_API_KEY", "").strip() or GEMINI_API_KEY
+
+    if not api_key:
+        try:
+            import streamlit as st
+
+            api_key = str(st.secrets.get("GEMINI_API_KEY", "")).strip()
+        except Exception:
+            # Streamlit secrets are unavailable outside a configured app runtime.
+            api_key = ""
+
+    if not api_key:
         raise RuntimeError(
             "لم يتم العثور على GEMINI_API_KEY. أضف المفتاح إلى ملف .env "
-            "أو إلى متغيرات البيئة قبل تشغيل النظام."
+            "أو إلى أسرار التطبيق أو متغيرات البيئة."
         )
-    return GEMINI_API_KEY
+    return api_key
