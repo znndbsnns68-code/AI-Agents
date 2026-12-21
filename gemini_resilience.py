@@ -1,9 +1,15 @@
 """Resilient Gemini calls with bounded retries and a configurable fallback model."""
 import logging
+import os
 import re
 import time
 
-from config import GEMINI_FALLBACK_MODEL, GEMINI_MODEL
+# Keep this helper independent from config.py at import time. Streamlit Cloud can
+# otherwise encounter an ImportError while modules are being initialized.
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
+GEMINI_FALLBACK_MODEL = os.getenv(
+    "GEMINI_FALLBACK_MODEL", "gemini-3.8-flash"
+).strip()
 
 logger = logging.getLogger(__name__)
 _RETRYABLE_CODES = {429, 500, 502, 503, 504}
@@ -22,7 +28,7 @@ def _status_code(exc):
                 return int(candidate)
         except (TypeError, ValueError):
             pass
-    match = re.search(r"\b(429|500|502|503|504)\b", str(exc))
+    match = re.search(r"\\b(429|500|502|503|504)\\b", str(exc))
     return int(match.group(1)) if match else None
 
 
@@ -40,7 +46,7 @@ def _is_retryable(exc):
 def generate_content(client, contents, config=None, model=None):
     """Generate content; retry transient provider errors, then try fallback."""
     primary = (model or GEMINI_MODEL).strip()
-    fallback = (GEMINI_FALLBACK_MODEL or "").strip()
+    fallback = GEMINI_FALLBACK_MODEL
     request = {"contents": contents}
     if config is not None:
         request["config"] = config
@@ -70,7 +76,6 @@ def generate_content(client, contents, config=None, model=None):
             raise fallback_error from last_error
 
     raise last_error
-
 
 
 def friendly_error_message(exc):
