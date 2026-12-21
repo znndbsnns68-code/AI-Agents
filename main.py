@@ -1,6 +1,6 @@
-def main():
-    print("مرحباً بك في مشروع AI-Agents!")
-    print("نظام وكلاء الذكاء الاصطناعي قيد التجهيز.")
+"""Main application entry point for the multi-agent system."""
+from run_agent import main
+
 
 if __name__ == "__main__":
     main()
