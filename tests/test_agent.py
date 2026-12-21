@@ -1,9 +1,9 @@
 """Unit tests for coordinator routing; no live Gemini API key required."""
 import unittest
+import runpy
 from unittest.mock import Mock, patch
 
 import agent
-import main as app_main
 
 
 class CoordinatorTests(unittest.TestCase):
@@ -47,10 +47,10 @@ class CoordinatorTests(unittest.TestCase):
 
 
 class MainEntryPointTests(unittest.TestCase):
-    @patch.object(app_main, "main")
+    @patch("run_agent.main")
     def test_main_module_delegates_to_interactive_runner(self, runner):
-        # The imported entry point is the same callable used by run_agent.py.
-        self.assertTrue(callable(app_main.main))
+        runpy.run_module("main", run_name="__main__")
+        runner.assert_called_once_with()
 
 
 if __name__ == "__main__":
