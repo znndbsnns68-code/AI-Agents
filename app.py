@@ -1,0 +1,150 @@
+"""Arabic Streamlit dashboard for the four AI agents."""
+import streamlit as st
+from google import genai
+
+from config import GEMINI_MODEL, get_api_key
+from agent import run_agent
+from search_agent import search_agent
+from coding_agent import coding_agent
+from analysis_agent import analysis_agent
+
+st.set_page_config(
+    page_title="AI-Agents | منصة الوكلاء",
+    page_icon="🤖",
+    layout="wide",
+    initial_sidebar_state="expanded",
+)
+
+st.markdown("""
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap');
+html, body, [class*="css"], [data-testid="stAppViewContainer"] {
+    font-family: 'Cairo', sans-serif;
+}
+.stApp { direction: rtl; }
+[data-testid="stSidebar"] { direction: rtl; }
+[data-testid="stChatMessage"] { direction: rtl; text-align: right; }
+.agent-card {
+    border: 1px solid rgba(128,128,128,.25); border-radius: 16px;
+    padding: 16px; min-height: 125px; background: rgba(128,128,128,.06);
+}
+.agent-icon { font-size: 27px; }
+.agent-title { font-weight: 800; font-size: 17px; margin: 5px 0; }
+.agent-desc { opacity: .78; font-size: 13px; }
+.hero { padding: 18px 4px 8px; }
+.hero h1 { font-size: 32px; font-weight: 800; margin-bottom: 2px; }
+.hero p { opacity: .72; margin-top: 0; }
+.stButton button { border-radius: 10px; }
+</style>
+""", unsafe_allow_html=True)
+
+if "messages" not in st.session_state:
+    st.session_state.messages = []
+if "chat_history" not in st.session_state:
+    st.session_state.chat_history = []
+
+with st.sidebar:
+    st.markdown("## 🤖 AI-Agents")
+    st.caption("منصة موحدة لأربعة وكلاء ذكاء اصطناعي")
+    mode = st.selectbox(
+        "اختر طريقة العمل",
+        ["تلقائي — اختر الوكيل المناسب", "المحادثة", "البحث", "البرمجة", "التحليل"],
+        index=0,
+    )
+    st.divider()
+    st.markdown("### الوكلاء المتاحون")
+    st.markdown("- 💬 **المحادثة:** الأسئلة العامة والحوار")
+    st.markdown("- 🔎 **البحث:** معلومات الويب والمصادر")
+    st.markdown("- 💻 **البرمجة:** كتابة وشرح وتصحيح الكود")
+    st.markdown("- 🧠 **التحليل:** المقارنة والاستدلال المنظم")
+    st.divider()
+    if st.button("🧹 مسح المحادثة", use_container_width=True):
+        st.session_state.messages = []
+        st.session_state.chat_history = []
+        st.rerun()
+    st.caption(f"النموذج: {GEMINI_MODEL}")
+
+st.markdown("""
+<div class="hero">
+  <h1>مساحة عمل الوكلاء الذكيين</h1>
+  <p>اكتب طلبك، واختر الوكيل المناسب أو اترك المنسّق يختاره تلقائياً.</p>
+</div>
+""", unsafe_allow_html=True)
+
+cols = st.columns(4)
+cards = [
+    ("💬", "المحادثة", "حوار عام وإجابات تفاعلية"),
+    ("🔎", "البحث", "بحث مدعوم بـ Google Search"),
+    ("💻", "البرمجة", "مساعدة في بناء الشيفرات"),
+    ("🧠", "التحليل", "تحليل ومقارنة واستنتاج"),
+]
+for col, (icon, title, desc) in zip(cols, cards):
+    with col:
+        st.markdown(
+            f'<div class="agent-card"><div class="agent-icon">{icon}</div>'
+            f'<div class="agent-title">{title}</div><div class="agent-desc">{desc}</div></div>',
+            unsafe_allow_html=True,
+        )
+
+st.markdown("### المحادثة")
+for item in st.session_state.messages:
+    with st.chat_message(item["role"]):
+        st.markdown(item["content"])
+        if item.get("agent"):
+            st.caption(f"الوكيل المستخدم: {item['agent']}")
+
+prompt = st.chat_input("اكتب سؤالك أو المهمة التي تريد تنفيذها...")
+if prompt:
+    st.session_state.messages.append({"role": "user", "content": prompt})
+    with st.chat_message("user"):
+        st.markdown(prompt)
+
+    try:
+        with st.chat_message("assistant"):
+            with st.spinner("الوكلاء يعملون على طلبك..."):
+                sources = []
+                if mode == "تلقائي — اختر الوكيل المناسب":
+                    answer = run_agent(prompt)
+                    used_agent = "المنسّق التلقائي"
+                elif mode == "البحث":
+                    result = search_agent(prompt)
+                    answer = result.get("answer", "لم يتم العثور على إجابة.")
+                    sources = result.get("sources", [])
+                    used_agent = "البحث"
+                elif mode == "البرمجة":
+                    answer = coding_agent(prompt)
+                    used_agent = "البرمجة"
+                elif mode == "التحليل":
+                    answer = analysis_agent(prompt)
+                    used_agent = "التحليل"
+                else:
+                    client = genai.Client(api_key=get_api_key())
+                    contents = list(st.session_state.chat_history[-20:])
+                    contents.append({"role": "user", "parts": [{"text": prompt}]})
+                    response = client.models.generate_content(
+                        model=GEMINI_MODEL,
+                        contents=contents,
+                    )
+                    answer = response.text or "لم أتمكن من إنشاء إجابة."
+                    st.session_state.chat_history.extend([
+                        {"role": "user", "parts": [{"text": prompt}]},
+                        {"role": "model", "parts": [{"text": answer}]},
+                    ])
+                    used_agent = "المحادثة"
+
+            st.markdown(answer)
+            if sources:
+                with st.expander("المصادر التي أعادها البحث"):
+                    for source in sources:
+                        st.markdown(f"- {source}")
+            st.caption(f"الوكيل المستخدم: {used_agent}")
+        st.session_state.messages.append({
+            "role": "assistant", "content": answer, "agent": used_agent
+        })
+    except Exception as exc:
+        message = f"حدث خطأ أثناء تنفيذ الطلب: {exc}"
+        with st.chat_message("assistant"):
+            st.error(message)
+        st.session_state.messages.append({
+            "role": "assistant", "content": message, "agent": "النظام"
+        })
