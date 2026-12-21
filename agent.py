@@ -1,10 +1,14 @@
 """Main coordinator that routes requests to specialist agents."""
+import logging
+
 from google import genai
 from config import GEMINI_MODEL, get_api_key
 from gemini_resilience import generate_content
 from search_agent import search_agent
 from analysis_agent import analysis_agent
 from coding_agent import coding_agent
+
+logger = logging.getLogger(__name__)
 
 _client = None
 # Used only by the CLI/backwards-compatible callers. Streamlit passes a
@@ -45,12 +49,12 @@ def _classify(prompt: str) -> str:
         response = generate_content(_get_client(),
             model=GEMINI_MODEL,
             contents=(
-                "صنّف طلب المستخدم في فئة واحدة فقط من: SEARCH, CODE, ANALYZE, CHAT.\\n"
-                "SEARCH: معلومات حديثة أو حقائق تحتاج إلى بحث ويب.\\n"
-                "CODE: كتابة البرامج أو شرحها أو تصحيحها.\\n"
-                "ANALYZE: تحليل أو مقارنة أو استدلال منظم.\\n"
-                "CHAT: المحادثة والأسئلة العامة.\\n"
-                "أعد اسم الفئة فقط.\\n\\nالطلب: " + prompt
+                "صنّف طلب المستخدم في فئة واحدة فقط من: SEARCH, CODE, ANALYZE, CHAT.\n"
+                "SEARCH: معلومات حديثة أو حقائق تحتاج إلى بحث ويب.\n"
+                "CODE: كتابة البرامج أو شرحها أو تصحيحها.\n"
+                "ANALYZE: تحليل أو مقارنة أو استدلال منظم.\n"
+                "CHAT: المحادثة والأسئلة العامة.\n"
+                "أعد اسم الفئة فقط.\n\nالطلب: " + prompt
             ),
         )
         parts = (response.text or "CHAT").strip().upper().strip(" .,:;`").split()
