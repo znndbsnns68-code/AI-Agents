@@ -19,8 +19,10 @@ class CoordinatorTests(unittest.TestCase):
         "answer": "نتيجة بحث", "searched": True, "sources": ["مصدر: https://example.com"]
     })
     def test_search_route(self, _search, _classify):
-        self.assertIn("نتيجة بحث", agent.run_agent("ابحث عن موضوع"))
-        self.assertIn("https://example.com", agent.conversation_history[-1]["parts"][0]["text"])
+        history = []
+        self.assertIn("نتيجة بحث", agent.run_agent("ابحث عن موضوع", history=history))
+        self.assertIn("https://example.com", history[-1]["parts"][0]["text"])
+        self.assertEqual(agent.conversation_history, [])
 
     @patch.object(agent, "_classify", return_value="CODE")
     @patch.object(agent, "coding_agent", return_value="حل برمجي")
@@ -38,7 +40,17 @@ class CoordinatorTests(unittest.TestCase):
         client = Mock()
         client.models.generate_content.return_value.text = "مرحباً"
         get_client.return_value = client
-        self.assertEqual(agent.run_agent("مرحباً"), "مرحباً")
+        history = []
+        self.assertEqual(agent.run_agent("مرحباً", history=history), "مرحباً")
+        self.assertEqual(len(history), 2)
+        self.assertEqual(agent.conversation_history, [])
+
+    def test_session_histories_are_isolated(self):
+        first_session = [{"role": "user", "parts": [{"text": "خاص بالأول"}]}]
+        second_session = [{"role": "user", "parts": [{"text": "خاص بالثاني"}]}]
+        agent.reset_memory(first_session)
+        self.assertEqual(len(first_session), 0)
+        self.assertEqual(second_session[0]["parts"][0]["text"], "خاص بالثاني")
 
     def test_reset_memory(self):
         agent.conversation_history.extend([{"role": "user", "parts": [{"text": "x"}]}])
