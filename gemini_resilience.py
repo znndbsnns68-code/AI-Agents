@@ -101,8 +101,8 @@ def redact_error_detail(exc, max_length=400):
     detail = str(exc) or type(exc).__name__
     detail = re.sub(r"AIza[0-9A-Za-z_-]{20,}", "[مخفي]", detail)
     detail = re.sub(
-        r"(?i)(api[_-]?key|authorization|token|key)\\s*[:=]\\s*[\\\"']?([^\\\"'\\s,}]+)",
-        r"\\1=[مخفي]",
+        r"(?i)(api[_-]?key|authorization|token|key)\s*[:=]\s*[\"']?([^\"'\s,}]+)",
+        r"\1=[مخفي]",
         detail,
     )
     return detail[:max_length]
