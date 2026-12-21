@@ -5,7 +5,7 @@ import streamlit as st
 from google import genai
 
 from config import GEMINI_MODEL, get_api_key
-from gemini_resilience import friendly_error_message, generate_content, redact_error_detail, redact_error_detail
+from gemini_resilience import friendly_error_message, generate_content, redact_error_detail
 from agent import run_agent
 from search_agent import search_agent
 from coding_agent import coding_agent
