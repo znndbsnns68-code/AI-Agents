@@ -1,4 +1,6 @@
-"""Validated entry point for code execution requests."""
+"""Validated entry point for isolated code execution requests."""
+import os
+
 from .adapters import (
     DisabledExecutionAdapter,
     ExecutionAdapter,
@@ -8,10 +10,10 @@ from .adapters import (
 
 
 class ExecutionManager:
-    """Validate requests and delegate only to an explicitly supplied adapter.
+    """Validate requests and delegate only to a reviewed adapter.
 
-    The default is always disabled. Environment variables or API keys alone
-    must never enable execution.
+    The default is always disabled. Credentials alone never enable local
+    execution; the configured adapter must be the external E2B microVM adapter.
     """
 
     MAX_SOURCE_LENGTH = 64_000
@@ -56,4 +58,26 @@ class ExecutionManager:
             raise ExecutionError("External execution service failed") from exc
 
 
-__all__ = ["ExecutionManager", "ExecutionDisabledError", "ExecutionError"]
+def get_execution_manager():
+    """Return E2B only when its server-side secret is configured; fail closed."""
+    api_key = os.getenv("E2B_API_KEY", "").strip()
+    if not api_key:
+        try:
+            import streamlit as st
+            api_key = str(st.secrets.get("E2B_API_KEY", "")).strip()
+        except Exception:
+            api_key = ""
+
+    if not api_key:
+        return ExecutionManager()
+
+    from .e2b_adapter import E2BSandboxAdapter
+    return ExecutionManager(adapter=E2BSandboxAdapter(api_key))
+
+
+__all__ = [
+    "ExecutionManager",
+    "ExecutionDisabledError",
+    "ExecutionError",
+    "get_execution_manager",
+]
