@@ -28,7 +28,7 @@ def _status_code(exc):
                 return int(candidate)
         except (TypeError, ValueError):
             pass
-    match = re.search(r"\\b(429|500|502|503|504)\\b", str(exc))
+    match = re.search(r"(429|500|502|503|504)", str(exc))
     return int(match.group(1)) if match else None
 
 
