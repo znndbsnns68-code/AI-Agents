@@ -20,11 +20,14 @@ jobs:
       - name: Run unit tests
         run: python -m unittest discover -v
       - name: Verify Gemini API connection
-        if: ${{ secrets.GEMINI_API_KEY != '' }}
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-2.5-flash' }}
         run: |
+          if [ -z "$GEMINI_API_KEY" ]; then
+            echo "GEMINI_API_KEY is not configured; skipping live API check."
+            exit 0
+          fi
           python - <<'PY'
           import os
           from google import genai
