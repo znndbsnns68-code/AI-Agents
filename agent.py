@@ -1,6 +1,7 @@
 """Main coordinator that routes requests to specialist agents."""
 from google import genai
 from config import GEMINI_MODEL, get_api_key
+from gemini_resilience import generate_content
 from search_agent import search_agent
 from analysis_agent import analysis_agent
 from coding_agent import coding_agent
@@ -20,7 +21,7 @@ def _get_client():
 
 def _classify(prompt: str) -> str:
     """Choose a specialist. Fall back to CHAT if classification fails."""
-    response = _get_client().models.generate_content(
+    response = generate_content(_get_client(),
         model=GEMINI_MODEL,
         contents=(
             "صنّف طلب المستخدم في فئة واحدة فقط من: SEARCH, CODE, ANALYZE, CHAT.\n"
@@ -58,7 +59,7 @@ def run_agent(prompt: str, history=None) -> str:
     elif route == "ANALYZE":
         answer = analysis_agent(prompt)
     else:
-        response = _get_client().models.generate_content(
+        response = generate_content(_get_client(),
             model=GEMINI_MODEL,
             contents=active_history[-12:] + [
                 {"role": "user", "parts": [{"text": prompt}]}
