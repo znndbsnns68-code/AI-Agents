@@ -27,7 +27,7 @@ def _classify(prompt: str) -> str:
             "أعد اسم الفئة فقط.\n\nالطلب: " + prompt
         ),
     )
-    route = (response.text or "CHAT").strip().upper().split()[0]
+    route = (response.text or "CHAT").strip().upper().strip(" .,:;`\\n\\t").split()[0]
     return route if route in {"SEARCH", "CODE", "ANALYZE", "CHAT"} else "CHAT"
 
 def run_agent(prompt: str) -> str:
