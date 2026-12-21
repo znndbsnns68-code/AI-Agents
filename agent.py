@@ -1,6 +1,7 @@
 """Main coordinator that routes requests to specialist agents."""
 from google import genai
 from config import GEMINI_MODEL, get_api_key
+from gemini_resilience import generate_content
 from search_agent import search_agent
 from analysis_agent import analysis_agent
 from coding_agent import coding_agent
