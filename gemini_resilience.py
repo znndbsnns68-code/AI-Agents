@@ -94,3 +94,15 @@ def friendly_error_message(exc):
     if code in {401, 403}:
         return "تعذر التحقق من صلاحية الوصول إلى Gemini. راجع إعدادات المفتاح والصلاحيات."
     return "تعذر تنفيذ الطلب حالياً. تحقق من الاتصال والإعدادات ثم حاول مجدداً."
+
+
+def redact_error_detail(exc, max_length=400):
+    """Return a bounded diagnostic string with common credential formats masked."""
+    detail = str(exc) or type(exc).__name__
+    detail = re.sub(r"AIza[0-9A-Za-z_-]{20,}", "[مخفي]", detail)
+    detail = re.sub(
+        r"(?i)(api[_-]?key|authorization|token|key)\\s*[:=]\\s*[\\\"']?([^\\\"'\\s,}]+)",
+        r"\\1=[مخفي]",
+        detail,
+    )
+    return detail[:max_length]
