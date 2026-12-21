@@ -1,15 +1,11 @@
-"""Safe execution interfaces for AI-Agents.
-
-No user code is executed by this package unless a separately reviewed,
-isolated sandbox adapter is implemented and explicitly configured.
-"""
+"""Safe execution interfaces for AI-Agents."""
 from .adapters import (
     DisabledExecutionAdapter,
     ExecutionAdapter,
     ExecutionDisabledError,
     ExecutionError,
 )
-from .manager import ExecutionManager
+from .manager import ExecutionManager, get_execution_manager
 
 __all__ = [
     "DisabledExecutionAdapter",
@@ -17,4 +13,5 @@ __all__ = [
     "ExecutionDisabledError",
     "ExecutionError",
     "ExecutionManager",
+    "get_execution_manager",
 ]
