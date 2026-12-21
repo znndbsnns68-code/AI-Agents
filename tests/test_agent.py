@@ -45,6 +45,15 @@ class CoordinatorTests(unittest.TestCase):
         self.assertEqual(len(history), 2)
         self.assertEqual(agent.conversation_history, [])
 
+
+    @patch.object(agent, "generate_content", side_effect=RuntimeError("429 quota exceeded"))
+    @patch.object(agent, "_get_client", side_effect=RuntimeError("quota exhausted"))
+    def test_local_classifier_routes_search_when_gemini_quota_is_exhausted(
+        self, _get_client, _generate
+    ):
+        self.assertEqual(agent._classify("ابحث عن أحدث إصدارات Python"), "SEARCH")
+
+
     def test_session_histories_are_isolated(self):
         first_session = [{"role": "user", "parts": [{"text": "خاص بالأول"}]}]
         second_session = [{"role": "user", "parts": [{"text": "خاص بالثاني"}]}]
