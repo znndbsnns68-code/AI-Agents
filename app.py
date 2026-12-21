@@ -6,7 +6,7 @@ import streamlit as st
 from google import genai
 
 from config import GEMINI_MODEL, get_api_key
-from gemini_resilience import generate_content
+from gemini_resilience import friendly_error_message, generate_content
 from agent import run_agent
 from search_agent import search_agent
 from coding_agent import coding_agent
@@ -155,7 +155,7 @@ if prompt:
         # Keep credentials and stack traces out of the UI while showing a
         # redacted provider error that helps diagnose deployment issues.
         logger.exception("Agent request failed")
-        safe_message = "تعذر تنفيذ الطلب حالياً. تحقق من الاتصال والإعدادات ثم حاول مجدداً."
+        safe_message = friendly_error_message(exc)
         detail = str(exc) or type(exc).__name__
         detail = re.sub(r"AIza[0-9A-Za-z_-]{20,}", "[مخفي]", detail)
         detail = re.sub(
