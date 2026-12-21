@@ -2,11 +2,12 @@
 from google import genai
 from google.genai import types
 from config import GEMINI_MODEL, get_api_key
+from gemini_resilience import generate_content
 
 def search_agent(question: str) -> dict:
     client = genai.Client(api_key=get_api_key())
     try:
-        response = client.models.generate_content(
+        response = generate_content(client,
             model=GEMINI_MODEL,
             contents=(
                 "ابحث عن معلومات موثوقة وحديثة للإجابة عن السؤال. "
