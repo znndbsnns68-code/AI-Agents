@@ -1,10 +1,11 @@
 """Programming specialist. Produces code and explanations but does not execute it."""
 from google import genai
 from config import GEMINI_MODEL, get_api_key
+from gemini_resilience import generate_content
 
 def coding_agent(request: str) -> str:
     client = genai.Client(api_key=get_api_key())
-    response = client.models.generate_content(
+    response = generate_content(client,
         model=GEMINI_MODEL,
         contents=(
             "أنت وكيل برمجة ضمن منظومة AI-Agents. "
