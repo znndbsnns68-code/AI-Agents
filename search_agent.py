@@ -1,58 +1,69 @@
-"""Web research specialist powered by Gemini Google Search grounding."""
+"""Web research specialist using a keyless DuckDuckGo search backend.
+
+Search results are returned directly with their source URLs. This deliberately
+avoids Gemini Google Search Grounding, which may be unavailable on free API
+tiers and can exhaust the same Gemini quota used by the other agents.
+"""
 import logging
 
-from google import genai
-from google.genai import types
-
-from config import GEMINI_MODEL, get_api_key
-from gemini_resilience import generate_content, redact_error_detail
+from ddgs import DDGS
 
 logger = logging.getLogger(__name__)
 
 
 def search_agent(question: str) -> dict:
-    """Answer a question with Google Search grounding and return source URLs."""
+    """Search the public web without consuming the Gemini API quota."""
+    if not isinstance(question, str) or not question.strip():
+        return {
+            "answer": "يرجى كتابة عبارة أو سؤال للبحث.",
+            "searched": False,
+            "sources": [],
+        }
+
     try:
-        # Keep client creation inside the try block so configuration failures are
-        # reported through the same safe diagnostic path as provider failures.
-        client = genai.Client(api_key=get_api_key())
-        response = generate_content(
-            client,
-            model=GEMINI_MODEL,
-            contents=(
-                "ابحث عن معلومات موثوقة وحديثة للإجابة عن السؤال. "
-                "ميّز بين الحقائق والاستنتاجات، ولا تختلق مصادر. "
-                "أرفق المصادر التي استخدمتها إن توفرت.\n\n"
-                + question
-            ),
-            config=types.GenerateContentConfig(
-                tools=[types.Tool(google_search=types.GoogleSearch())]
-            ),
-        )
-        answer = response.text or "لم يتم العثور على إجابة واضحة."
+        results = DDGS().text(question.strip(), max_results=8)
+        results = list(results or [])
+        if not results:
+            return {
+                "answer": (
+                    "لم يعثر محرك البحث على نتائج مناسبة. "
+                    "جرّب صياغة كلمات البحث بطريقة أخرى."
+                ),
+                "searched": False,
+                "sources": [],
+            }
+
+        lines = ["عثر البحث على النتائج التالية:"]
         sources = []
-        candidates = getattr(response, "candidates", None) or []
-        if candidates:
-            metadata = getattr(candidates[0], "grounding_metadata", None)
-            for chunk in (getattr(metadata, "grounding_chunks", None) or []):
-                web = getattr(chunk, "web", None)
-                uri = getattr(web, "uri", None) if web else None
-                title = getattr(web, "title", None) if web else None
-                if uri:
-                    item = f"{title or uri}: {uri}"
-                    if item not in sources:
-                        sources.append(item)
-        return {"answer": answer, "searched": bool(sources), "sources": sources}
+        for index, item in enumerate(results, start=1):
+            title = (item.get("title") or "نتيجة بدون عنوان").strip()
+            url = (item.get("href") or "").strip()
+            snippet = (item.get("body") or "").strip()
+            lines.append(f"{index}. **{title}**")
+            if snippet:
+                lines.append(snippet)
+            if url:
+                source = f"{title}: {url}"
+                if source not in sources:
+                    sources.append(source)
+        lines.append(
+            "\nهذه نتائج بحث أولية؛ افتح المصادر للتحقق من التفاصيل "
+            "وتاريخ النشر قبل الاعتماد عليها."
+        )
+        return {
+            "answer": "\n\n".join(lines),
+            "searched": bool(sources),
+            "sources": sources,
+        }
     except Exception as exc:
-        detail = redact_error_detail(exc)
-        logger.error("Web search agent failed (%s): %s", type(exc).__name__, detail)
+        logger.warning("Web search failed (%s)", type(exc).__name__)
         return {
             "answer": (
-                "تعذر إجراء البحث عبر الويب حالياً. "
-                "تفحّص التفاصيل التقنية أدناه لمعرفة سبب المشكلة."
+                "تعذر الاتصال بمحرك البحث الخارجي حالياً. "
+                "قد تكون الخدمة مؤقتاً غير متاحة أو أن الاتصال محجوب."
             ),
             "searched": False,
             "sources": [],
-            "error": detail,
+            "error": type(exc).__name__,
             "error_type": type(exc).__name__,
         }
