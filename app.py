@@ -1,12 +1,11 @@
 """Arabic Streamlit dashboard for the four AI agents."""
 import logging
-import re
 
 import streamlit as st
 from google import genai
 
 from config import GEMINI_MODEL, get_api_key
-from gemini_resilience import friendly_error_message, generate_content
+from gemini_resilience import friendly_error_message, generate_content, redact_error_detail, redact_error_detail
 from agent import run_agent
 from search_agent import search_agent
 from coding_agent import coding_agent
@@ -120,6 +119,7 @@ if prompt:
                     result = search_agent(prompt)
                     answer = result.get("answer", "لم يتم العثور على إجابة.")
                     sources = result.get("sources", [])
+                    search_error = result.get("error")
                     used_agent = "البحث"
                 elif mode == "البرمجة":
                     answer = coding_agent(prompt)
@@ -147,6 +147,9 @@ if prompt:
                 with st.expander("المصادر التي أعادها البحث"):
                     for source in sources:
                         st.markdown(f"- {source}")
+            if mode == "البحث" and search_error:
+                st.warning("تعذر إكمال البحث. هذه تفاصيل تقنية منقّحة للمساعدة في التشخيص:")
+                st.code(search_error, language="text")
             st.caption(f"الوكيل المستخدم: {used_agent}")
         st.session_state.messages.append({
             "role": "assistant", "content": answer, "agent": used_agent
@@ -156,14 +159,7 @@ if prompt:
         # redacted provider error that helps diagnose deployment issues.
         logger.exception("Agent request failed")
         safe_message = friendly_error_message(exc)
-        detail = str(exc) or type(exc).__name__
-        detail = re.sub(r"AIza[0-9A-Za-z_-]{20,}", "[مخفي]", detail)
-        detail = re.sub(
-            r"(?i)(api[_-]?key|authorization|token|key)\s*[:=]\s*[\"']?([^\"'\s,}]+)",
-            r"\1=[مخفي]",
-            detail,
-        )
-        detail = detail[:400]
+        detail = redact_error_detail(exc)
         with st.chat_message("assistant"):
             st.error(safe_message)
             st.caption(f"تفاصيل تقنية (بعد إخفاء البيانات الحساسة): {detail}")
