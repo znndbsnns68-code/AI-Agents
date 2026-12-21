@@ -31,7 +31,7 @@ def _classify(prompt: str) -> str:
             "أعد اسم الفئة فقط.\n\nالطلب: " + prompt
         ),
     )
-    parts = (response.text or "CHAT").strip().upper().strip(" .,:;`\\n\\t").split()
+    parts = (response.text or "CHAT").strip().upper().strip(" .,:;`").split()
     route = parts[0] if parts else "CHAT"
     return route if route in {"SEARCH", "CODE", "ANALYZE", "CHAT"} else "CHAT"
 
