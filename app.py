@@ -10,6 +10,7 @@ from agent import run_agent
 from search_agent import search_agent
 from coding_agent import coding_agent
 from analysis_agent import analysis_agent
+from execution_ui import render_execution_panel
 
 logger = logging.getLogger(__name__)
 
@@ -84,7 +85,7 @@ cols = st.columns(4)
 cards = [
     ("💬", "المحادثة", "حوار عام وإجابات تفاعلية"),
     ("🔎", "البحث", "بحث ويب بمصادر وروابط مباشرة"),
-    ("💻", "البرمجة", "مساعدة في بناء الشيفرات"),
+    ("💻", "البرمجة", "مساعدة في بناء الشيفرات وتشغيل اختياري داخل عزل خارجي"),
     ("🧠", "التحليل", "تحليل ومقارنة واستنتاج"),
 ]
 for col, (icon, title, desc) in zip(cols, cards):
@@ -94,6 +95,9 @@ for col, (icon, title, desc) in zip(cols, cards):
             f'<div class="agent-title">{title}</div><div class="agent-desc">{desc}</div></div>',
             unsafe_allow_html=True,
         )
+
+if mode == "البرمجة":
+    render_execution_panel()
 
 st.markdown("### المحادثة")
 for item in st.session_state.messages:
