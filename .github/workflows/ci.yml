@@ -19,3 +19,22 @@ jobs:
         run: python -m compileall -q .
       - name: Run unit tests
         run: python -m unittest discover -v
+      - name: Verify Gemini API connection
+        if: ${{ secrets.GEMINI_API_KEY != '' }}
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-2.5-flash' }}
+        run: |
+          python - <<'PY'
+          import os
+          from google import genai
+
+          client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
+          response = client.models.generate_content(
+              model=os.environ["GEMINI_MODEL"],
+              contents="Reply with exactly: OK",
+          )
+          if not (response.text or "").strip():
+              raise SystemExit("Gemini returned an empty response")
+          print("Gemini API connection: OK")
+          PY
