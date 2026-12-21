@@ -1,4 +1,6 @@
 """Arabic Streamlit dashboard for the four AI agents."""
+import logging
+
 import streamlit as st
 from google import genai
 
@@ -7,6 +9,8 @@ from agent import run_agent
 from search_agent import search_agent
 from coding_agent import coding_agent
 from analysis_agent import analysis_agent
+
+logger = logging.getLogger(__name__)
 
 st.set_page_config(
     page_title="AI-Agents | منصة الوكلاء",
@@ -38,10 +42,13 @@ html, body, [class*="css"], [data-testid="stAppViewContainer"] {
 </style>
 """, unsafe_allow_html=True)
 
+# Every browser session owns its own messages and agent conversation history.
 if "messages" not in st.session_state:
     st.session_state.messages = []
 if "chat_history" not in st.session_state:
     st.session_state.chat_history = []
+if "agent_history" not in st.session_state:
+    st.session_state.agent_history = []
 
 with st.sidebar:
     st.markdown("## 🤖 AI-Agents")
@@ -61,6 +68,7 @@ with st.sidebar:
     if st.button("🧹 مسح المحادثة", use_container_width=True):
         st.session_state.messages = []
         st.session_state.chat_history = []
+        st.session_state.agent_history = []
         st.rerun()
     st.caption(f"النموذج: {GEMINI_MODEL}")
 
@@ -104,7 +112,7 @@ if prompt:
             with st.spinner("الوكلاء يعملون على طلبك..."):
                 sources = []
                 if mode == "تلقائي — اختر الوكيل المناسب":
-                    answer = run_agent(prompt)
+                    answer = run_agent(prompt, history=st.session_state.agent_history)
                     used_agent = "المنسّق التلقائي"
                 elif mode == "البحث":
                     result = search_agent(prompt)
@@ -141,10 +149,12 @@ if prompt:
         st.session_state.messages.append({
             "role": "assistant", "content": answer, "agent": used_agent
         })
-    except Exception as exc:
-        message = f"حدث خطأ أثناء تنفيذ الطلب: {exc}"
+    except Exception:
+        # Keep credentials, provider responses, and stack traces out of the UI.
+        logger.exception("Agent request failed")
+        safe_message = "تعذر تنفيذ الطلب حالياً. تحقق من الاتصال والإعدادات ثم حاول مجدداً."
         with st.chat_message("assistant"):
-            st.error(message)
+            st.error(safe_message)
         st.session_state.messages.append({
-            "role": "assistant", "content": message, "agent": "النظام"
+            "role": "assistant", "content": safe_message, "agent": "النظام"
         })
