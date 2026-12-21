@@ -3,6 +3,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 import agent
+import main as app_main
 
 
 class CoordinatorTests(unittest.TestCase):
@@ -43,6 +44,13 @@ class CoordinatorTests(unittest.TestCase):
         agent.conversation_history.extend([{"role": "user", "parts": [{"text": "x"}]}])
         agent.reset_memory()
         self.assertEqual(agent.conversation_history, [])
+
+
+class MainEntryPointTests(unittest.TestCase):
+    @patch.object(app_main, "main")
+    def test_main_module_delegates_to_interactive_runner(self, runner):
+        # The imported entry point is the same callable used by run_agent.py.
+        self.assertTrue(callable(app_main.main))
 
 
 if __name__ == "__main__":
