@@ -22,7 +22,7 @@ def _status_code(exc):
                 return int(candidate)
         except (TypeError, ValueError):
             pass
-    match = re.search(r"\\b(429|500|502|503|504)\\b", str(exc))
+    match = re.search(r"\b(429|500|502|503|504)\b", str(exc))
     return int(match.group(1)) if match else None
 
 
@@ -70,3 +70,22 @@ def generate_content(client, contents, config=None, model=None):
             raise fallback_error from last_error
 
     raise last_error
+
+
+
+def friendly_error_message(exc):
+    """Return a short Arabic message for common Gemini API failures."""
+    code = _status_code(exc)
+    if code in {500, 502, 503, 504}:
+        return (
+            "خدمة Gemini تواجه ضغطاً أو عطلاً مؤقتاً. "
+            "أعدنا المحاولة تلقائياً، لكن تعذر إكمال الطلب الآن. حاول بعد قليل."
+        )
+    if code == 429:
+        return (
+            "وصلت خدمة Gemini إلى حد الاستخدام المؤقت. "
+            "يرجى الانتظار قليلاً ثم إعادة المحاولة."
+        )
+    if code in {401, 403}:
+        return "تعذر التحقق من صلاحية الوصول إلى Gemini. راجع إعدادات المفتاح والصلاحيات."
+    return "تعذر تنفيذ الطلب حالياً. تحقق من الاتصال والإعدادات ثم حاول مجدداً."
