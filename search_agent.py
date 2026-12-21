@@ -1,54 +1,40 @@
-
+"""Web research specialist powered by Gemini Google Search grounding."""
 from google import genai
 from google.genai import types
-from config import GEMINI_API_KEY
+from config import GEMINI_MODEL, get_api_key
 
-client = genai.Client(api_key=GEMINI_API_KEY)
-
-
-def search_agent(question):
-
-    print("جاري البحث عبر Google Search...")
-
+def search_agent(question: str) -> dict:
+    client = genai.Client(api_key=get_api_key())
     try:
         response = client.models.generate_content(
-            model="gemini-3.5-flash-lite",
-            contents=question,
+            model=GEMINI_MODEL,
+            contents=(
+                "ابحث عن معلومات موثوقة وحديثة للإجابة عن السؤال. "
+                "ميّز بين الحقائق والاستنتاجات، ولا تختلق مصادر.\n\n"
+                + question
+            ),
             config=types.GenerateContentConfig(
-                tools=[
-                    types.Tool(
-                        google_search=types.GoogleSearch()
-                    )
-                ]
-            )
+                tools=[types.Tool(google_search=types.GoogleSearch())]
+            ),
         )
-
-        answer = response.text or "لم يتم العثور على إجابة."
-
-        metadata = response.candidates[0].grounding_metadata
-
-        if metadata and metadata.grounding_chunks:
-            print("\nمصادر البحث:")
-            for chunk in metadata.grounding_chunks:
-                if chunk.web:
-                    print(chunk.web.title)
-                    print(chunk.web.uri)
-
-            return {
-                "answer": answer,
-                "searched": True
-            }
-
+        answer = response.text or "لم يتم العثور على إجابة واضحة."
+        sources = []
+        candidates = getattr(response, "candidates", None) or []
+        if candidates:
+            metadata = getattr(candidates[0], "grounding_metadata", None)
+            for chunk in (getattr(metadata, "grounding_chunks", None) or []):
+                web = getattr(chunk, "web", None)
+                uri = getattr(web, "uri", None) if web else None
+                title = getattr(web, "title", None) if web else None
+                if uri:
+                    item = f"{title or uri}: {uri}"
+                    if item not in sources:
+                        sources.append(item)
+        return {"answer": answer, "searched": bool(sources), "sources": sources}
+    except Exception as exc:
         return {
-            "answer": answer,
-            "searched": False
-        }
-
-    except Exception as e:
-        print("تعذر البحث المباشر.")
-        print("سبب الخطأ:", str(e))
-
-        return {
-            "answer": "تعذر إجراء البحث المباشر حالياً. يرجى المحاولة لاحقاً.",
-            "searched": False
+            "answer": "تعذر إجراء البحث عبر الويب حالياً. تحقق من الاتصال ومفتاح Gemini ثم أعد المحاولة.",
+            "searched": False,
+            "sources": [],
+            "error": str(exc),
         }
