@@ -14,6 +14,7 @@ class DaytonaAdapterTests(unittest.TestCase):
     def make_sdk(self, exit_code=0, stdout="42", stderr=""):
         sandbox = Mock()
         sandbox.id = "test-daytona-sandbox"
+        sandbox.state = "started"
         sandbox.process.run.return_value = SimpleNamespace(
             exit_code=exit_code, stdout=stdout, stderr=stderr
         )
@@ -34,10 +35,13 @@ class DaytonaAdapterTests(unittest.TestCase):
             )
 
         sdk.DaytonaConfig.assert_called_once_with(
-            api_key="server-side-test-key", request_timeout=30
+            api_key="server-side-test-key", request_timeout=60
         )
         client.v2.create.assert_called_once_with(
-            wait_seconds=60, network_policy={"block_all": True}
+            wait_seconds=60,
+            persistent=False,
+            lifecycle_policy={"timeout_seconds": 60, "on_timeout": "delete"},
+            network_policy={"block_all": True}
         )
         _, kwargs = sandbox.process.run.call_args
         self.assertEqual(kwargs["argv"][:2], ["python", "-c"])
