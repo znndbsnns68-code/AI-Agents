@@ -8,7 +8,7 @@ from config import GEMINI_MODEL, get_api_key
 from gemini_resilience import friendly_error_message, generate_content, redact_error_detail
 from agent import run_agent
 from search_agent import search_agent
-from coding_agent import coding_agent
+from coding_agent import coding_agent, execute_generated_code_if_requested
 from analysis_agent import analysis_agent
 from execution_ui import render_execution_panel
 
@@ -128,6 +128,7 @@ if prompt:
                 elif mode == "البرمجة":
                     answer = coding_agent(prompt)
                     used_agent = "البرمجة"
+                    execution_result = execute_generated_code_if_requested(prompt, answer)
                 elif mode == "التحليل":
                     answer = analysis_agent(prompt)
                     used_agent = "التحليل"
@@ -147,6 +148,22 @@ if prompt:
                     used_agent = "المحادثة"
 
             st.markdown(answer)
+            if mode == "البرمجة" and execution_result is not None:
+                if execution_result.get("status") == "no_python_code":
+                    st.warning("طلبت تشغيل الكود، لكن الوكيل لم يُرجع كتلة Python مستقلة قابلة للتشغيل.")
+                else:
+                    st.success("تم تنفيذ كود الوكيل داخل بيئة E2B.")
+                    st.caption(f"معرّف بيئة E2B: {execution_result.get('sandbox_id', 'غير متاح')}")
+                    if execution_result.get("cleanup_status") == "success":
+                        st.caption("تم إغلاق بيئة E2B بنجاح.")
+                    elif execution_result.get("cleanup_status") == "failed":
+                        st.warning("تعذر تأكيد إغلاق بيئة E2B؛ راجع سجلات التطبيق.")
+                    if execution_result.get("stdout"):
+                        st.markdown("**مخرجات التنفيذ**")
+                        st.code(execution_result["stdout"], language="text")
+                    if execution_result.get("stderr"):
+                        st.warning("رسائل الخطأ القياسية:")
+                        st.code(execution_result["stderr"], language="text")
             if sources:
                 with st.expander("المصادر التي أعادها البحث"):
                     for source in sources:
