@@ -1,4 +1,5 @@
 """Tests for the E2B adapter without making external network calls."""
+import logging
 import sys
 import types
 import unittest
@@ -10,6 +11,9 @@ from src.execution.adapters import ExecutionError
 
 
 class E2BAdapterTests(unittest.TestCase):
+    def test_lifecycle_logger_emits_info_records(self):
+        self.assertLessEqual(logging.getLogger("src.execution.e2b_adapter").level, logging.INFO)
+
     def test_uses_offline_disposable_sandbox_and_cleans_up(self):
         sandbox = Mock()
         sandbox.sandbox_id = "test-sandbox-id"
@@ -38,6 +42,8 @@ class E2BAdapterTests(unittest.TestCase):
         sandbox.kill.assert_called_once_with()
         self.assertEqual(result["status"], "success")
         self.assertEqual(result["stdout"], "42")
+        self.assertEqual(result["sandbox_id"], "test-sandbox-id")
+        self.assertEqual(result["cleanup_status"], "success")
 
     def test_sandbox_is_destroyed_when_code_fails(self):
         sandbox = Mock()
@@ -59,7 +65,7 @@ class E2BAdapterTests(unittest.TestCase):
 
         sandbox.kill.assert_called_once_with()
 
-    def test_kill_failure_is_logged_without_exception_text(self):
+    def test_kill_failure_is_reported_without_exception_text(self):
         sandbox = Mock()
         sandbox.sandbox_id = "test-sandbox-id"
         sandbox.run_code.return_value = SimpleNamespace(
@@ -79,6 +85,7 @@ class E2BAdapterTests(unittest.TestCase):
                 )
 
         self.assertEqual(result["stdout"], "2")
+        self.assertEqual(result["cleanup_status"], "failed")
         warning.assert_called_once()
         logged = " ".join(str(arg) for arg in warning.call_args.args)
         self.assertIn("RuntimeError", logged)

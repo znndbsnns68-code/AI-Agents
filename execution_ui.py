@@ -39,7 +39,13 @@ def render_execution_panel():
                 result = manager.execute(
                     source, language="python", timeout_seconds=timeout
                 )
-            st.success("اكتمل التنفيذ داخل البيئة المعزولة.")
+            st.success("اكتمل التنفيذ داخل بيئة E2B.")
+            if result.get("sandbox_id"):
+                st.caption(f"معرّف بيئة E2B: {result['sandbox_id']}")
+            if result.get("cleanup_status") == "success":
+                st.caption("تم إغلاق بيئة E2B بنجاح.")
+            elif result.get("cleanup_status") == "failed":
+                st.warning("اكتمل تنفيذ الكود، لكن تعذر تأكيد إغلاق بيئة E2B. راجع السجلات.")
             if result.get("stdout"):
                 st.code(result["stdout"], language="text")
             if result.get("stderr"):

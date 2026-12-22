@@ -1,4 +1,5 @@
 """Validated entry point for isolated code execution requests."""
+import logging
 import os
 
 from .adapters import (
@@ -7,6 +8,10 @@ from .adapters import (
     ExecutionDisabledError,
     ExecutionError,
 )
+
+
+logger = logging.getLogger(__name__)
+logger.setLevel(logging.INFO)
 
 
 class ExecutionManager:
@@ -73,8 +78,10 @@ def get_execution_manager():
             api_key = ""
 
     if not api_key:
+        logger.warning("E2B_API_KEY is unavailable; external code execution remains disabled")
         return ExecutionManager()
 
+    logger.info("E2B_API_KEY is configured; enabling the E2B sandbox adapter")
     from .e2b_adapter import E2BSandboxAdapter
     return ExecutionManager(adapter=E2BSandboxAdapter(api_key))
 

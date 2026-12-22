@@ -5,6 +5,9 @@ from .adapters import ExecutionAdapter, ExecutionError
 
 
 logger = logging.getLogger(__name__)
+# Streamlit's default logging configuration may filter INFO records. Keep
+# lifecycle diagnostics visible without changing the root logger globally.
+logger.setLevel(logging.INFO)
 
 
 class E2BSandboxAdapter(ExecutionAdapter):
@@ -29,7 +32,9 @@ class E2BSandboxAdapter(ExecutionAdapter):
 
         sandbox = None
         sandbox_id = "unavailable"
+        result = None
         try:
+            logger.info("Requesting creation of E2B sandbox")
             sandbox = Sandbox.create(
                 api_key=self._api_key,
                 timeout=self.SANDBOX_LIFETIME_SECONDS,
@@ -51,12 +56,15 @@ class E2BSandboxAdapter(ExecutionAdapter):
             stdout = getattr(logs, "stdout", []) if logs else []
             stderr = getattr(logs, "stderr", []) if logs else []
             logger.info("Execution completed successfully in E2B sandbox (sandbox_id=%s)", sandbox_id)
-            return {
+            result = {
                 "status": "success",
+                "sandbox_id": sandbox_id,
+                "cleanup_status": "pending",
                 "stdout": "\n".join(str(line) for line in (stdout or [])),
                 "stderr": "\n".join(str(line) for line in (stderr or [])),
                 "results": getattr(execution, "results", []) or [],
             }
+            return result
         except ExecutionError:
             logger.warning("Execution failed in E2B sandbox (sandbox_id=%s)", sandbox_id)
             raise
@@ -74,8 +82,12 @@ class E2BSandboxAdapter(ExecutionAdapter):
                 logger.info("Initiating kill for E2B sandbox (sandbox_id=%s)", sandbox_id)
                 try:
                     sandbox.kill()
+                    if result is not None:
+                        result["cleanup_status"] = "success"
                     logger.info("Successfully killed E2B sandbox (sandbox_id=%s)", sandbox_id)
                 except Exception as kill_error:
+                    if result is not None:
+                        result["cleanup_status"] = "failed"
                     # Record failure without exception text or traceback, which
                     # could expose credentials or other sensitive request data.
                     logger.warning(
@@ -83,3 +95,5 @@ class E2BSandboxAdapter(ExecutionAdapter):
                         sandbox_id,
                         type(kill_error).__name__,
                     )
+            elif result is not None:
+                result["cleanup_status"] = "not_created"
