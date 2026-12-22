@@ -12,8 +12,8 @@ def render_execution_panel():
 
     if manager.is_disabled:
         st.info(
-            "التشغيل غير مفعّل بعد. أضف E2B_API_KEY إلى أسرار Streamlit "
-            "لتفعيل بيئة العزل الخارجية. لن يتم تشغيل الكود على خادم التطبيق."
+            "التشغيل غير مفعّل بعد. أضف DAYTONA_API_KEY إلى أسرار Streamlit "
+            "لتفعيل بيئة Daytona الخارجية. لن يتم تشغيل الكود على خادم التطبيق."
         )
         return
 
@@ -35,17 +35,17 @@ def render_execution_panel():
             st.warning("أدخل كود Python أولاً.")
             return
         try:
-            with st.spinner("يتم إنشاء بيئة معزولة مؤقتة..."):
+            with st.spinner("يتم إنشاء بيئة Daytona معزولة مؤقتة..."):
                 result = manager.execute(
                     source, language="python", timeout_seconds=timeout
                 )
-            st.success("اكتمل التنفيذ داخل بيئة E2B.")
+            st.success("اكتمل التنفيذ داخل بيئة Daytona.")
             if result.get("sandbox_id"):
-                st.caption(f"معرّف بيئة E2B: {result['sandbox_id']}")
+                st.caption(f"معرّف بيئة Daytona: {result['sandbox_id']}")
             if result.get("cleanup_status") == "success":
-                st.caption("تم إغلاق بيئة E2B بنجاح.")
+                st.caption("تم حذف بيئة Daytona بنجاح.")
             elif result.get("cleanup_status") == "failed":
-                st.warning("اكتمل تنفيذ الكود، لكن تعذر تأكيد إغلاق بيئة E2B. راجع السجلات.")
+                st.warning("اكتمل التنفيذ، لكن تعذر تأكيد حذف بيئة Daytona. راجع السجلات.")
             if result.get("stdout"):
                 st.code(result["stdout"], language="text")
             if result.get("stderr"):
