@@ -15,10 +15,10 @@ logger.setLevel(logging.INFO)
 
 
 class ExecutionManager:
-    """Validate requests and delegate only to a reviewed adapter.
+    """Validate requests and delegate only to the reviewed Daytona adapter.
 
     The default is always disabled. Credentials alone never enable local
-    execution; the configured adapter must be the external E2B microVM adapter.
+    execution; only the external Daytona sandbox adapter can execute code.
     """
 
     MAX_SOURCE_LENGTH = 64_000
@@ -68,22 +68,22 @@ class ExecutionManager:
 
 
 def get_execution_manager():
-    """Return E2B only when its server-side secret is configured; fail closed."""
-    api_key = os.getenv("E2B_API_KEY", "").strip()
+    """Return Daytona only when its server-side secret is configured; fail closed."""
+    api_key = os.getenv("DAYTONA_API_KEY", "").strip()
     if not api_key:
         try:
             import streamlit as st
-            api_key = str(st.secrets.get("E2B_API_KEY", "")).strip()
+            api_key = str(st.secrets.get("DAYTONA_API_KEY", "")).strip()
         except Exception:
             api_key = ""
 
     if not api_key:
-        logger.warning("E2B_API_KEY is unavailable; external code execution remains disabled")
+        logger.warning("DAYTONA_API_KEY is unavailable; external code execution remains disabled")
         return ExecutionManager()
 
-    logger.info("E2B_API_KEY is configured; enabling the E2B sandbox adapter")
-    from .e2b_adapter import E2BSandboxAdapter
-    return ExecutionManager(adapter=E2BSandboxAdapter(api_key))
+    logger.info("DAYTONA_API_KEY is configured; enabling the Daytona sandbox adapter")
+    from .daytona_adapter import DaytonaSandboxAdapter
+    return ExecutionManager(adapter=DaytonaSandboxAdapter(api_key))
 
 
 __all__ = [
