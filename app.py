@@ -154,14 +154,14 @@ if prompt:
                 elif execution_result.get("status") == "ambiguous_python_blocks":
                     st.warning("أعاد الوكيل أكثر من كتلة Python؛ لم نشغّل أيّاً منها لتجنب تنفيذ كتلة غير مقصودة.")
                 elif execution_result.get("status") == "agent_managed_sandbox_code":
-                    st.warning("أعاد الوكيل كوداً يحاول إدارة E2B بنفسه؛ لم ننفّذه. يجب أن يقدّم كود المهمة فقط ليشغّله التطبيق عبر E2B.")
+                    st.warning("أعاد الوكيل كوداً يحاول إدارة Daytona بنفسه؛ لم ننفّذه. يجب أن يقدّم كود المهمة فقط ليشغّله التطبيق عبر Daytona.")
                 else:
-                    st.success("تم تنفيذ كود الوكيل داخل بيئة E2B.")
-                    st.caption(f"معرّف بيئة E2B: {execution_result.get('sandbox_id', 'غير متاح')}")
+                    st.success("تم تنفيذ كود الوكيل داخل بيئة Daytona.")
+                    st.caption(f"معرّف بيئة Daytona: {execution_result.get('sandbox_id', 'غير متاح')}")
                     if execution_result.get("cleanup_status") == "success":
-                        st.caption("تم إغلاق بيئة E2B بنجاح.")
+                        st.caption("تم إغلاق بيئة Daytona بنجاح.")
                     elif execution_result.get("cleanup_status") == "failed":
-                        st.warning("تعذر تأكيد إغلاق بيئة E2B؛ راجع سجلات التطبيق.")
+                        st.warning("تعذر تأكيد إغلاق بيئة Daytona؛ راجع سجلات التطبيق.")
                     if execution_result.get("stdout"):
                         st.markdown("**مخرجات التنفيذ**")
                         st.code(execution_result["stdout"], language="text")
