@@ -1,7 +1,7 @@
 """Tests for the coding agent's explicit E2B execution handoff."""
 import unittest
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from coding_agent import execute_generated_code_if_requested
 from src.execution.adapters import ExecutionDisabledError
@@ -19,15 +19,13 @@ class CodingAgentE2BTests(unittest.TestCase):
     def test_explicit_run_executes_python_block_through_manager(self):
         manager = SimpleNamespace(
             is_disabled=False,
-            execute=patch("builtins.object").start() if False else None,
-        )
-        manager.execute = unittest.mock.Mock(return_value={
+            execute=Mock(return_value={
             "status": "success",
             "sandbox_id": "sandbox-test",
             "cleanup_status": "success",
             "stdout": "350",
             "stderr": "",
-        })
+        }))
         answer = "```python\nprint(100 + 250)\n```"
         with patch("coding_agent.get_execution_manager", return_value=manager):
             result = execute_generated_code_if_requested("شغّل الكود", answer)
