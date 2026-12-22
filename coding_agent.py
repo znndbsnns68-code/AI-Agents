@@ -1,4 +1,4 @@
-"""Programming specialist with explicit, isolated E2B execution support."""
+"""Programming specialist with explicit, isolated Daytona execution support."""
 import re
 
 from google import genai
@@ -11,8 +11,6 @@ from src.execution.manager import get_execution_manager
 _PYTHON_BLOCK = re.compile(
     r"```(?:python|py)\s*\n(.*?)```", re.IGNORECASE | re.DOTALL
 )
-# A refusal/negative instruction always wins over a positive execution keyword.
-# This intentionally errs on the side of NOT executing ambiguous requests.
 _NEGATIVE_EXECUTION_INTENT = re.compile(
     r"(?:^|[\s،,.!?؛])(?:لا|لم|لن|ما)\s*"
     r"(?:(?:أريد|اريد|تريد|بدي)\s+)?(?:أن\s+)?"
@@ -37,19 +35,14 @@ _EXECUTION_INTENT = re.compile(
     r"\b(?:run|execute)\b|\b(?:run|execute|test)\s+(?:it|this|the code)\b",
     re.IGNORECASE,
 )
-
-# The app owns sandbox lifecycle. Generated snippets must never create a
-# second sandbox or implement a local fallback that could misreport success.
 _DIRECT_SANDBOX_MANAGEMENT = re.compile(
-    r"(?:^|\n)\s*(?:from\s+e2b_code_interpreter\s+import|"
-    r"import\s+e2b_code_interpreter)|"
-    r"\bSandbox\s*\(|\bE2B_API_KEY\b",
+    r"(?:^|\n)\s*(?:from\s+daytona\s+import|import\s+daytona)|"
+    r"\bDaytona\s*\(|\bDAYTONA_API_KEY\b",
     re.IGNORECASE,
 )
 
 
 def _has_explicit_execution_intent(request: str) -> bool:
-    """Return true only for a positive request, never for a negated one."""
     text = request or ""
     if _NEGATIVE_EXECUTION_INTENT.search(text) or _NEGATIVE_ENGLISH_INTENT.search(text):
         return False
@@ -59,14 +52,15 @@ def _has_explicit_execution_intent(request: str) -> bool:
 def coding_agent(request: str) -> str:
     """Generate a programming answer; generation itself never executes code."""
     client = genai.Client(api_key=get_api_key())
-    response = generate_content(client,
+    response = generate_content(
+        client,
         model=GEMINI_MODEL,
         contents=(
             "أنت وكيل برمجة ضمن منظومة AI-Agents. "
             "قدّم حلاً عملياً وآمناً، واشرح الملفات والتغييرات وطريقة الاختبار. "
             "إذا طلب المستخدم تشغيل الشيفرة، ضع كتلة Python واحدة فقط تحتوي منطق المهمة "
-            "المطلوب، في كتلة مستقلة موسومة python. لا تستورد E2B ولا تنشئ Sandbox ولا تدِر "
-            "دورة حياتها؛ التطبيق ينفذ الكتلة عبر ExecutionManager وE2B. لا تضف أي fallback "
+            "المطلوب، في كتلة مستقلة موسومة python. لا تستورد Daytona ولا تنشئ Sandbox ولا تدِر "
+            "دورة حياتها؛ التطبيق ينفذ الكتلة عبر ExecutionManager وDaytona. لا تضف أي fallback "
             "محلي عند فشل التنفيذ. لا تدّعِ أنك شغّلت الكود أو اختبرته ما لم يحدث ذلك فعلاً. "
             "حافظ على لغة المستخدم.\n\n"
             + request
@@ -76,12 +70,7 @@ def coding_agent(request: str) -> str:
 
 
 def execute_generated_code_if_requested(request: str, answer: str):
-    """Run one unambiguous Python block only after explicit positive user intent.
-
-    ExecutionManager delegates exclusively to the configured external E2B
-    adapter. This function never falls back to local execution.
-    Returns None when execution was not requested.
-    """
+    """Run one unambiguous Python block only after explicit positive user intent."""
     if not _has_explicit_execution_intent(request):
         return None
 
@@ -100,7 +89,7 @@ def execute_generated_code_if_requested(request: str, answer: str):
     manager = get_execution_manager()
     if manager.is_disabled:
         raise ExecutionDisabledError(
-            "تشغيل الكود غير مفعّل: تحقق من إعداد E2B_API_KEY في أسرار Streamlit."
+            "تشغيل الكود غير مفعّل: تحقق من إعداد DAYTONA_API_KEY في أسرار Streamlit."
         )
 
     return manager.execute(
