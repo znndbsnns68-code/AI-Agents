@@ -12,6 +12,7 @@ from src.execution.adapters import ExecutionError
 class E2BAdapterTests(unittest.TestCase):
     def test_uses_offline_disposable_sandbox_and_cleans_up(self):
         sandbox = Mock()
+        sandbox.sandbox_id = "test-sandbox-id"
         sandbox.run_code.return_value = SimpleNamespace(
             error=None,
             logs=SimpleNamespace(stdout=["42"], stderr=[]),
@@ -40,6 +41,7 @@ class E2BAdapterTests(unittest.TestCase):
 
     def test_sandbox_is_destroyed_when_code_fails(self):
         sandbox = Mock()
+        sandbox.sandbox_id = "test-sandbox-id"
         sandbox.run_code.return_value = SimpleNamespace(
             error=SimpleNamespace(name="ValueError", value="bad input"),
             logs=SimpleNamespace(stdout=[], stderr=[]),
@@ -56,6 +58,31 @@ class E2BAdapterTests(unittest.TestCase):
                 )
 
         sandbox.kill.assert_called_once_with()
+
+    def test_kill_failure_is_logged_without_exception_text(self):
+        sandbox = Mock()
+        sandbox.sandbox_id = "test-sandbox-id"
+        sandbox.run_code.return_value = SimpleNamespace(
+            error=None,
+            logs=SimpleNamespace(stdout=["2"], stderr=[]),
+            results=[],
+        )
+        sandbox.kill.side_effect = RuntimeError("sensitive-token-must-not-appear")
+        fake_module = types.SimpleNamespace(
+            Sandbox=SimpleNamespace(create=Mock(return_value=sandbox))
+        )
+
+        with patch.dict(sys.modules, {"e2b_code_interpreter": fake_module}):
+            with patch("src.execution.e2b_adapter.logger.warning") as warning:
+                result = E2BSandboxAdapter("server-side-test-key").execute(
+                    "print(1 + 1)", language="python", timeout_seconds=5
+                )
+
+        self.assertEqual(result["stdout"], "2")
+        warning.assert_called_once()
+        logged = " ".join(str(arg) for arg in warning.call_args.args)
+        self.assertIn("RuntimeError", logged)
+        self.assertNotIn("sensitive-token-must-not-appear", logged)
 
     def test_rejects_non_python(self):
         with self.assertRaises(ValueError):
