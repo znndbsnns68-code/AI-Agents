@@ -39,7 +39,10 @@ class DaytonaSandboxAdapter(ExecutionAdapter):
             with Daytona(config) as daytona:
                 try:
                     logger.info("Requesting creation of Daytona sandbox")
-                    sandbox = daytona.v2.create(wait_seconds=60)
+                    sandbox = daytona.v2.create(
+                        wait_seconds=60,
+                        network_policy={"block_all": True},
+                    )
                     sandbox_id = str(getattr(sandbox, "id", "unknown"))
                     logger.info(
                         "Daytona sandbox created successfully (sandbox_id=%s)",
