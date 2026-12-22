@@ -32,7 +32,7 @@ class DaytonaSandboxAdapter(ExecutionAdapter):
         result = None
         config = DaytonaConfig(
             api_key=self._api_key,
-            request_timeout=max(30, timeout_seconds + 15),
+            request_timeout=max(60, timeout_seconds + 15),
         )
 
         try:
@@ -41,9 +41,16 @@ class DaytonaSandboxAdapter(ExecutionAdapter):
                     logger.info("Requesting creation of Daytona sandbox")
                     sandbox = daytona.v2.create(
                         wait_seconds=60,
+                        persistent=False,
+                        lifecycle_policy={
+                            "timeout_seconds": max(60, timeout_seconds + 30),
+                            "on_timeout": "delete",
+                        },
                         network_policy={"block_all": True},
                     )
                     sandbox_id = str(getattr(sandbox, "id", "unknown"))
+                    if getattr(sandbox, "state", None) != "started":
+                        raise ExecutionError("Daytona sandbox did not reach the started state")
                     logger.info(
                         "Daytona sandbox created successfully (sandbox_id=%s)",
                         sandbox_id,
