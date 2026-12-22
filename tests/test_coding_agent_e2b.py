@@ -1,0 +1,61 @@
+"""Tests for the coding agent's explicit E2B execution handoff."""
+import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from coding_agent import execute_generated_code_if_requested
+from src.execution.adapters import ExecutionDisabledError
+
+
+class CodingAgentE2BTests(unittest.TestCase):
+    def test_generation_without_explicit_run_intent_never_executes(self):
+        with patch("coding_agent.get_execution_manager") as manager_factory:
+            result = execute_generated_code_if_requested(
+                "اكتب دالة تجمع رقمين", "```python\ndef add(a, b):\n    return a + b\n```"
+            )
+        self.assertIsNone(result)
+        manager_factory.assert_not_called()
+
+    def test_explicit_run_executes_python_block_through_manager(self):
+        manager = SimpleNamespace(
+            is_disabled=False,
+            execute=patch("builtins.object").start() if False else None,
+        )
+        manager.execute = unittest.mock.Mock(return_value={
+            "status": "success",
+            "sandbox_id": "sandbox-test",
+            "cleanup_status": "success",
+            "stdout": "350",
+            "stderr": "",
+        })
+        answer = "```python\nprint(100 + 250)\n```"
+        with patch("coding_agent.get_execution_manager", return_value=manager):
+            result = execute_generated_code_if_requested("شغّل الكود", answer)
+
+        manager.execute.assert_called_once_with(
+            "print(100 + 250)", language="python", timeout_seconds=10
+        )
+        self.assertEqual(result["stdout"], "350")
+        self.assertEqual(result["cleanup_status"], "success")
+
+    def test_explicit_run_without_python_block_does_not_call_manager(self):
+        with patch("coding_agent.get_execution_manager") as manager_factory:
+            result = execute_generated_code_if_requested(
+                "نفذ هذا الحل", "إليك شرح الحل دون كتلة كود."
+            )
+        self.assertEqual(result, {"status": "no_python_code"})
+        manager_factory.assert_not_called()
+
+    def test_disabled_sandbox_fails_closed(self):
+        with patch(
+            "coding_agent.get_execution_manager",
+            return_value=SimpleNamespace(is_disabled=True),
+        ):
+            with self.assertRaises(ExecutionDisabledError):
+                execute_generated_code_if_requested(
+                    "run this code", "```python\nprint(1)\n```"
+                )
+
+
+if __name__ == "__main__":
+    unittest.main()
