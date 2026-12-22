@@ -36,7 +36,9 @@ class DaytonaAdapterTests(unittest.TestCase):
         sdk.DaytonaConfig.assert_called_once_with(
             api_key="server-side-test-key", request_timeout=30
         )
-        client.v2.create.assert_called_once_with(wait_seconds=60)
+        client.v2.create.assert_called_once_with(
+            wait_seconds=60, network_policy={"block_all": True}
+        )
         _, kwargs = sandbox.process.run.call_args
         self.assertEqual(kwargs["argv"][:2], ["python", "-c"])
         self.assertEqual(kwargs["timeout"], 10)
