@@ -28,55 +28,94 @@ class DaytonaSandboxAdapter(ExecutionAdapter):
         from daytona import Daytona, DaytonaConfig
 
         sandbox = None
-        daytona = None
         sandbox_id = "unavailable"
         result = None
+        config = DaytonaConfig(
+            api_key=self._api_key,
+            request_timeout=max(30, timeout_seconds + 15),
+        )
+
         try:
-            logger.info("Requesting creation of Daytona sandbox")
-            config = DaytonaConfig(
-                api_key=self._api_key,
-                request_timeout=max(30, timeout_seconds + 15),
-            )
-            daytona = Daytona(config)
-            sandbox = daytona.v2.create(wait_seconds=60)
-            sandbox_id = str(getattr(sandbox, "id", "unknown"))
-            logger.info("Daytona sandbox created successfully (sandbox_id=%s)", sandbox_id)
+            with Daytona(config) as daytona:
+                try:
+                    logger.info("Requesting creation of Daytona sandbox")
+                    sandbox = daytona.v2.create(wait_seconds=60)
+                    sandbox_id = str(getattr(sandbox, "id", "unknown"))
+                    logger.info(
+                        "Daytona sandbox created successfully (sandbox_id=%s)",
+                        sandbox_id,
+                    )
 
-            # Base64 plus argv avoids shell interpolation of user-provided source.
-            encoded_source = base64.b64encode(source_code.encode("utf-8")).decode("ascii")
-            runner = (
-                "import base64; "
-                f"exec(compile(base64.b64decode({encoded_source!r}), "
-                "'<user_code>', 'exec'))"
-            )
-            logger.info("Starting Python execution in Daytona sandbox (sandbox_id=%s)", sandbox_id)
-            execution = sandbox.process.run(
-                argv=["python", "-c", runner],
-                timeout=timeout_seconds + 5,
-                execution_timeout=timeout_seconds,
-            )
+                    # Base64 plus argv avoids shell interpolation of user-provided source.
+                    encoded_source = base64.b64encode(
+                        source_code.encode("utf-8")
+                    ).decode("ascii")
+                    runner = (
+                        "import base64; "
+                        f"exec(compile(base64.b64decode({encoded_source!r}), "
+                        "'<user_code>', 'exec'))"
+                    )
+                    logger.info(
+                        "Starting Python execution in Daytona sandbox (sandbox_id=%s)",
+                        sandbox_id,
+                    )
+                    execution = sandbox.process.run(
+                        argv=["python", "-c", runner],
+                        timeout=timeout_seconds + 5,
+                        execution_timeout=timeout_seconds,
+                    )
 
-            stdout = str(getattr(execution, "stdout", "") or "")
-            stderr = str(getattr(execution, "stderr", "") or "")
-            exit_code = getattr(execution, "exit_code", None)
-            if exit_code != 0:
-                logger.warning(
-                    "Python execution failed in Daytona sandbox (sandbox_id=%s, exit_code=%s)",
-                    sandbox_id,
-                    exit_code,
-                )
-                raise ExecutionError(stderr or "Python execution failed in Daytona sandbox")
+                    stdout = str(getattr(execution, "stdout", "") or "")
+                    stderr = str(getattr(execution, "stderr", "") or "")
+                    exit_code = getattr(execution, "exit_code", None)
+                    if exit_code != 0:
+                        logger.warning(
+                            "Python execution failed in Daytona sandbox "
+                            "(sandbox_id=%s, exit_code=%s)",
+                            sandbox_id,
+                            exit_code,
+                        )
+                        raise ExecutionError(
+                            stderr or "Python execution failed in Daytona sandbox"
+                        )
 
-            logger.info("Execution completed successfully in Daytona sandbox (sandbox_id=%s)", sandbox_id)
-            result = {
-                "status": "success",
-                "sandbox_id": sandbox_id,
-                "cleanup_status": "pending",
-                "stdout": stdout,
-                "stderr": stderr,
-                "exit_code": exit_code,
-            }
-            return result
+                    logger.info(
+                        "Execution completed successfully in Daytona sandbox "
+                        "(sandbox_id=%s)",
+                        sandbox_id,
+                    )
+                    result = {
+                        "status": "success",
+                        "sandbox_id": sandbox_id,
+                        "cleanup_status": "pending",
+                        "stdout": stdout,
+                        "stderr": stderr,
+                        "exit_code": exit_code,
+                    }
+                    return result
+                finally:
+                    if sandbox is not None:
+                        logger.info(
+                            "Initiating deletion of Daytona sandbox (sandbox_id=%s)",
+                            sandbox_id,
+                        )
+                        try:
+                            daytona.v2.delete(sandbox, timeout=60, wait=True)
+                            if result is not None:
+                                result["cleanup_status"] = "success"
+                            logger.info(
+                                "Daytona sandbox deleted successfully (sandbox_id=%s)",
+                                sandbox_id,
+                            )
+                        except Exception as delete_error:
+                            if result is not None:
+                                result["cleanup_status"] = "failed"
+                            logger.warning(
+                                "Failed to confirm Daytona sandbox deletion "
+                                "(sandbox_id=%s, error_type=%s)",
+                                sandbox_id,
+                                type(delete_error).__name__,
+                            )
         except ExecutionError:
             raise
         except Exception as exc:
@@ -86,29 +125,3 @@ class DaytonaSandboxAdapter(ExecutionAdapter):
                 type(exc).__name__,
             )
             raise ExecutionError("Daytona sandbox execution failed") from exc
-        finally:
-            if sandbox is not None and daytona is not None:
-                logger.info("Initiating deletion of Daytona sandbox (sandbox_id=%s)", sandbox_id)
-                try:
-                    daytona.v2.delete(sandbox, timeout=60, wait=True)
-                    if result is not None:
-                        result["cleanup_status"] = "success"
-                    logger.info("Daytona sandbox deleted successfully (sandbox_id=%s)", sandbox_id)
-                except Exception as delete_error:
-                    if result is not None:
-                        result["cleanup_status"] = "failed"
-                    logger.warning(
-                        "Failed to confirm Daytona sandbox deletion (sandbox_id=%s, error_type=%s)",
-                        sandbox_id,
-                        type(delete_error).__name__,
-                    )
-            elif result is not None:
-                result["cleanup_status"] = "not_created"
-            if daytona is not None:
-                try:
-                    daytona.close()
-                except Exception as close_error:
-                    logger.warning(
-                        "Failed to close Daytona SDK client (error_type=%s)",
-                        type(close_error).__name__,
-                    )
