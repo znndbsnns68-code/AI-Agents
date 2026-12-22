@@ -16,16 +16,17 @@ class CodingAgentE2BTests(unittest.TestCase):
         self.assertIsNone(result)
         manager_factory.assert_not_called()
 
-    def test_explicit_run_executes_python_block_through_manager(self):
+    def test_explicit_arabic_run_executes_python_block_through_manager(self):
         manager = SimpleNamespace(
             is_disabled=False,
             execute=Mock(return_value={
-            "status": "success",
-            "sandbox_id": "sandbox-test",
-            "cleanup_status": "success",
-            "stdout": "350",
-            "stderr": "",
-        }))
+                "status": "success",
+                "sandbox_id": "sandbox-test",
+                "cleanup_status": "success",
+                "stdout": "350",
+                "stderr": "",
+            }),
+        )
         answer = "```python\nprint(100 + 250)\n```"
         with patch("coding_agent.get_execution_manager", return_value=manager):
             result = execute_generated_code_if_requested("شغّل الكود", answer)
@@ -36,12 +37,50 @@ class CodingAgentE2BTests(unittest.TestCase):
         self.assertEqual(result["stdout"], "350")
         self.assertEqual(result["cleanup_status"], "success")
 
+    def test_negative_arabic_requests_never_execute(self):
+        negative_requests = [
+            "لا تشغّل الكود",
+            "لا تشغل الكود",
+            "لا أريد تشغيل الكود",
+            "لا تقم بتشغيل البرنامج",
+            "ما تنفذ هذا الكود",
+            "لن أشغّل الكود",
+        ]
+        for request in negative_requests:
+            with self.subTest(request=request):
+                with patch("coding_agent.get_execution_manager") as manager_factory:
+                    result = execute_generated_code_if_requested(
+                        request, "```python\nprint(1)\n```"
+                    )
+                self.assertIsNone(result)
+                manager_factory.assert_not_called()
+
+    def test_negative_english_requests_never_execute(self):
+        for request in ("don't run this code", "do not execute the code", "never test it"):
+            with self.subTest(request=request):
+                with patch("coding_agent.get_execution_manager") as manager_factory:
+                    result = execute_generated_code_if_requested(
+                        request, "```python\nprint(1)\n```"
+                    )
+                self.assertIsNone(result)
+                manager_factory.assert_not_called()
+
     def test_explicit_run_without_python_block_does_not_call_manager(self):
         with patch("coding_agent.get_execution_manager") as manager_factory:
             result = execute_generated_code_if_requested(
                 "نفذ هذا الحل", "إليك شرح الحل دون كتلة كود."
             )
         self.assertEqual(result, {"status": "no_python_code"})
+        manager_factory.assert_not_called()
+
+    def test_multiple_python_blocks_fail_closed(self):
+        answer = (
+            "```python\nprint('example')\n```\n"
+            "```python\nprint('actual')\n```"
+        )
+        with patch("coding_agent.get_execution_manager") as manager_factory:
+            result = execute_generated_code_if_requested("شغّل الكود", answer)
+        self.assertEqual(result, {"status": "ambiguous_python_blocks"})
         manager_factory.assert_not_called()
 
     def test_disabled_sandbox_fails_closed(self):
