@@ -10,9 +10,9 @@ from src.execution.manager import get_execution_manager
 
 _PYTHON_BLOCK = re.compile(r"```(?:python|py)\s*\n(.*?)```", re.IGNORECASE | re.DOTALL)
 _EXECUTION_INTENT = re.compile(
-    r"(?:شغّل|شغل|نفّذ|نفذ)(?:\\s+(?:الكود|الشيفرة|البرنامج|هذا|ه))?|"
-    r"اختبر\\s+(?:الكود|الشيفرة|البرنامج)|جرّب\\s+تشغيل|"
-    r"\\b(?:run|execute)\\b|\\b(?:run|execute|test)\\s+(?:it|this|the code)\\b",
+    r"(?:شغّل|شغل|نفّذ|نفذ)(?:\s+(?:الكود|الشيفرة|البرنامج|هذا|ه))?|"
+    r"اختبر\s+(?:الكود|الشيفرة|البرنامج)|جرّب\s+تشغيل|"
+    r"\b(?:run|execute)\b|\b(?:run|execute|test)\s+(?:it|this|the code)\b",
     re.IGNORECASE,
 )
 
