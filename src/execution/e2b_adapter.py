@@ -53,8 +53,8 @@ class E2BSandboxAdapter(ExecutionAdapter):
             logger.info("Execution completed successfully in E2B sandbox (sandbox_id=%s)", sandbox_id)
             return {
                 "status": "success",
-                "stdout": "\\n".join(str(line) for line in (stdout or [])),
-                "stderr": "\\n".join(str(line) for line in (stderr or [])),
+                "stdout": "\n".join(str(line) for line in (stdout or [])),
+                "stderr": "\n".join(str(line) for line in (stderr or [])),
                 "results": getattr(execution, "results", []) or [],
             }
         except ExecutionError:
