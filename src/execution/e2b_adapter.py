@@ -1,5 +1,10 @@
 """Execution adapter backed by disposable E2B Firecracker sandboxes."""
+import logging
+
 from .adapters import ExecutionAdapter, ExecutionError
+
+
+logger = logging.getLogger(__name__)
 
 
 class E2BSandboxAdapter(ExecutionAdapter):
@@ -23,6 +28,7 @@ class E2BSandboxAdapter(ExecutionAdapter):
         from e2b_code_interpreter import Sandbox
 
         sandbox = None
+        sandbox_id = "unavailable"
         try:
             sandbox = Sandbox.create(
                 api_key=self._api_key,
@@ -30,6 +36,10 @@ class E2BSandboxAdapter(ExecutionAdapter):
                 allow_internet_access=False,
                 network={"allow_public_traffic": False},
             )
+            sandbox_id = str(getattr(sandbox, "sandbox_id", "unknown"))
+            logger.info("E2B sandbox created successfully (sandbox_id=%s)", sandbox_id)
+            logger.info("Starting execution in E2B sandbox (sandbox_id=%s)", sandbox_id)
+
             execution = sandbox.run_code(source_code, timeout=timeout_seconds)
             error = getattr(execution, "error", None)
             if error:
@@ -40,6 +50,7 @@ class E2BSandboxAdapter(ExecutionAdapter):
             logs = getattr(execution, "logs", None)
             stdout = getattr(logs, "stdout", []) if logs else []
             stderr = getattr(logs, "stderr", []) if logs else []
+            logger.info("Execution completed successfully in E2B sandbox (sandbox_id=%s)", sandbox_id)
             return {
                 "status": "success",
                 "stdout": "\n".join(str(line) for line in (stdout or [])),
@@ -47,14 +58,28 @@ class E2BSandboxAdapter(ExecutionAdapter):
                 "results": getattr(execution, "results", []) or [],
             }
         except ExecutionError:
+            logger.warning("Execution failed in E2B sandbox (sandbox_id=%s)", sandbox_id)
             raise
         except Exception as exc:
+            # Do not log exception text or traceback: SDK errors may contain
+            # request details. The exception class is sufficient for diagnosis.
+            logger.error(
+                "E2B sandbox operation failed (sandbox_id=%s, error_type=%s)",
+                sandbox_id,
+                type(exc).__name__,
+            )
             raise ExecutionError("E2B sandbox execution failed") from exc
         finally:
             if sandbox is not None:
+                logger.info("Initiating kill for E2B sandbox (sandbox_id=%s)", sandbox_id)
                 try:
                     sandbox.kill()
-                except Exception:
-                    # Cleanup failure is logged by the provider; never mask the
-                    # original execution result or exception.
-                    pass
+                    logger.info("Successfully killed E2B sandbox (sandbox_id=%s)", sandbox_id)
+                except Exception as kill_error:
+                    # Record failure without exception text or traceback, which
+                    # could expose credentials or other sensitive request data.
+                    logger.warning(
+                        "Failed to kill E2B sandbox (sandbox_id=%s, error_type=%s)",
+                        sandbox_id,
+                        type(kill_error).__name__,
+                    )
