@@ -65,6 +65,31 @@ class CodingAgentE2BTests(unittest.TestCase):
                 self.assertIsNone(result)
                 manager_factory.assert_not_called()
 
+    def test_natural_arabic_execution_request_routes_to_manager(self):
+        manager = SimpleNamespace(
+            is_disabled=False,
+            execute=Mock(return_value={"status": "success", "stdout": "350"}),
+        )
+        with patch("coding_agent.get_execution_manager", return_value=manager):
+            result = execute_generated_code_if_requested(
+                "اطلب من الوكيل تنفيذ البرنامج فعلياً داخل E2B",
+                "```python\nprint(100 + 250)\n```",
+            )
+        manager.execute.assert_called_once_with(
+            "print(100 + 250)", language="python", timeout_seconds=10
+        )
+        self.assertEqual(result["stdout"], "350")
+
+    def test_generated_nested_sandbox_code_is_rejected(self):
+        answer = (
+            "```python\nfrom e2b_code_interpreter import Sandbox\n"
+            "sandbox = Sandbox()\nprint(100 + 250)\n```"
+        )
+        with patch("coding_agent.get_execution_manager") as manager_factory:
+            result = execute_generated_code_if_requested("شغّل الكود", answer)
+        self.assertEqual(result, {"status": "agent_managed_sandbox_code"})
+        manager_factory.assert_not_called()
+
     def test_explicit_run_without_python_block_does_not_call_manager(self):
         with patch("coding_agent.get_execution_manager") as manager_factory:
             result = execute_generated_code_if_requested(

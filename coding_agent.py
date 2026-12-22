@@ -28,8 +28,22 @@ _NEGATIVE_ENGLISH_INTENT = re.compile(
 )
 _EXECUTION_INTENT = re.compile(
     r"(?:شغّل|شغل|نفّذ|نفذ)(?:\s+(?:الكود|الشيفرة|البرنامج|هذا|ه))?|"
+    r"(?:قم|قومي)\s+ب?تشغيل|"
+    r"(?:اطلب|أطلب|يرجى|من\s+فضلك)\s+(?:من\s+الوكيل\s+)?"
+    r"(?:أن\s+)?(?:يقوم\s+ب)?(?:تشغيل|تنفيذ)|"
+    r"(?:أريد|اريد|أرغب|ارغب)\s+(?:أن\s+)?(?:يتم\s+)?"
+    r"(?:تشغيل|تنفيذ)|"
     r"اختبر\s+(?:الكود|الشيفرة|البرنامج)|جرّب\s+تشغيل|"
     r"\b(?:run|execute)\b|\b(?:run|execute|test)\s+(?:it|this|the code)\b",
+    re.IGNORECASE,
+)
+
+# The app owns sandbox lifecycle. Generated snippets must never create a
+# second sandbox or implement a local fallback that could misreport success.
+_DIRECT_SANDBOX_MANAGEMENT = re.compile(
+    r"(?:^|\n)\s*(?:from\s+e2b_code_interpreter\s+import|"
+    r"import\s+e2b_code_interpreter)|"
+    r"\bSandbox\s*\(|\bE2B_API_KEY\b",
     re.IGNORECASE,
 )
 
@@ -50,8 +64,10 @@ def coding_agent(request: str) -> str:
         contents=(
             "أنت وكيل برمجة ضمن منظومة AI-Agents. "
             "قدّم حلاً عملياً وآمناً، واشرح الملفات والتغييرات وطريقة الاختبار. "
-            "إذا طلب المستخدم تشغيل الشيفرة، ضع كتلة Python واحدة فقط قابلة للتشغيل "
-            "في كتلة مستقلة موسومة python. لا تدّعِ أنك شغّلت الكود أو اختبرته ما لم يحدث ذلك فعلاً. "
+            "إذا طلب المستخدم تشغيل الشيفرة، ضع كتلة Python واحدة فقط تحتوي منطق المهمة "
+            "المطلوب، في كتلة مستقلة موسومة python. لا تستورد E2B ولا تنشئ Sandbox ولا تدِر "
+            "دورة حياتها؛ التطبيق ينفذ الكتلة عبر ExecutionManager وE2B. لا تضف أي fallback "
+            "محلي عند فشل التنفيذ. لا تدّعِ أنك شغّلت الكود أو اختبرته ما لم يحدث ذلك فعلاً. "
             "حافظ على لغة المستخدم.\n\n"
             + request
         ),
@@ -78,6 +94,8 @@ def execute_generated_code_if_requested(request: str, answer: str):
     source_code = matches[0].strip()
     if not source_code:
         return {"status": "no_python_code"}
+    if _DIRECT_SANDBOX_MANAGEMENT.search(source_code):
+        return {"status": "agent_managed_sandbox_code"}
 
     manager = get_execution_manager()
     if manager.is_disabled:
