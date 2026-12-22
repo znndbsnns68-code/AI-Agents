@@ -18,6 +18,7 @@ class DaytonaAdapterTests(unittest.TestCase):
             exit_code=exit_code, stdout=stdout, stderr=stderr
         )
         client = Mock()
+        client.__enter__.return_value = client
         client.v2.create.return_value = sandbox
         sdk = types.SimpleNamespace(
             Daytona=Mock(return_value=client),
@@ -36,7 +37,7 @@ class DaytonaAdapterTests(unittest.TestCase):
             api_key="server-side-test-key", request_timeout=30
         )
         client.v2.create.assert_called_once_with(wait_seconds=60)
-        args, kwargs = sandbox.process.run.call_args
+        _, kwargs = sandbox.process.run.call_args
         self.assertEqual(kwargs["argv"][:2], ["python", "-c"])
         self.assertEqual(kwargs["timeout"], 10)
         self.assertEqual(kwargs["execution_timeout"], 5)
@@ -45,7 +46,7 @@ class DaytonaAdapterTests(unittest.TestCase):
         decoded = base64.b64decode(encoded.strip("'")).decode("utf-8")
         self.assertIn("print(6 * 7)", decoded)
         client.v2.delete.assert_called_once_with(sandbox, timeout=60, wait=True)
-        client.close.assert_called_once_with()
+        client.__exit__.assert_called_once()
         self.assertEqual(result["status"], "success")
         self.assertEqual(result["stdout"], "42")
         self.assertEqual(result["sandbox_id"], "test-daytona-sandbox")
