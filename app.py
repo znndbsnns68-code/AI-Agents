@@ -151,6 +151,8 @@ if prompt:
             if mode == "البرمجة" and execution_result is not None:
                 if execution_result.get("status") == "no_python_code":
                     st.warning("طلبت تشغيل الكود، لكن الوكيل لم يُرجع كتلة Python مستقلة قابلة للتشغيل.")
+                elif execution_result.get("status") == "ambiguous_python_blocks":
+                    st.warning("أعاد الوكيل أكثر من كتلة Python؛ لم نشغّل أيّاً منها لتجنب تنفيذ كتلة غير مقصودة.")
                 else:
                     st.success("تم تنفيذ كود الوكيل داخل بيئة E2B.")
                     st.caption(f"معرّف بيئة E2B: {execution_result.get('sandbox_id', 'غير متاح')}")
