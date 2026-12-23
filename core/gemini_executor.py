@@ -24,17 +24,17 @@ class GeminiAgentExecutor:
         for result in previous_results:
             if result.succeeded and result.content:
                 context_parts.append(
-                    f"نتيجة {result.agent_id}:\\n{result.content[:4000]}"
+                    f"نتيجة {result.agent_id}:\n{result.content[:4000]}"
                 )
-        prior_context = "\\n\\n".join(context_parts) or "لا توجد نتائج سابقة."
+        prior_context = "\n\n".join(context_parts) or "لا توجد نتائج سابقة."
 
         prompt = (
-            f"أنت {agent.name} ضمن منصة AI Agents Hub.\\n"
-            f"دورك: {agent.role}.\\n"
-            f"وصفك: {agent.description}\\n"
-            f"تعليماتك: {agent.instructions}\\n\\n"
-            f"مهمة المستخدم:\\n{task.strip()}\\n\\n"
-            f"السياق والنتائج السابقة:\\n{prior_context}\\n\\n"
+            f"أنت {agent.name} ضمن منصة AI Agents Hub.\n"
+            f"دورك: {agent.role}.\n"
+            f"وصفك: {agent.description}\n"
+            f"تعليماتك: {agent.instructions}\n\n"
+            f"مهمة المستخدم:\n{task.strip()}\n\n"
+            f"السياق والنتائج السابقة:\n{prior_context}\n\n"
             "أنجز المهمة ضمن دورك. لا تدّع استخدام أدوات أو مصادر أو تنفيذ "
             "إجراءات لم تحدث فعلاً. إذا كانت المعلومات غير مؤكدة فاذكر ذلك. "
             "أجب بلغة المستخدم وبصياغة واضحة."
