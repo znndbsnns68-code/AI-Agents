@@ -11,7 +11,7 @@ from agent import run_agent
 from search_agent import search_agent
 from coding_agent import coding_agent, execute_generated_code_if_requested
 from analysis_agent import analysis_agent
-from agents.registry import get_agent, get_available_agents
+from agents.registry import get_available_agents
 from custom_agents_ui import render_custom_agents_page
 from core.gemini_executor import GeminiAgentExecutor
 from core.orchestrator import run_team
@@ -218,7 +218,11 @@ else:
                             raise RuntimeError("لم يتمكن أي وكيل في الفريق من إكمال المهمة.")
                         used_agent = "فريق الوكلاء: " + "، ".join(agent.name for agent in selected_team_agents)
                     elif mode == "مركز الوكلاء":
-                        selected_agent = get_agent(selected_hub_agent_id)
+                        selected_agent = next(
+                            (agent for agent in get_available_agents(owner_id=st.session_state.task_history_owner_id)
+                             if agent.agent_id == selected_hub_agent_id),
+                            None,
+                        )
                         if selected_agent is None:
                             raise RuntimeError("الوكيل المحدد غير موجود في السجل.")
                         team_results = run_team(
