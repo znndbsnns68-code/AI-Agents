@@ -1,5 +1,6 @@
 """Arabic Streamlit dashboard for the four AI agents."""
 import logging
+import uuid
 
 import streamlit as st
 from google import genai
@@ -14,8 +15,13 @@ from agents.registry import get_agent, get_default_agents
 from core.gemini_executor import GeminiAgentExecutor
 from core.orchestrator import run_team
 from execution_ui import render_execution_panel
+from database.db import (
+    add_task_event, create_task, get_task_details, initialize_database,
+    list_tasks, update_task_status,
+)
 
 logger = logging.getLogger(__name__)
+initialize_database()
 
 st.set_page_config(
     page_title="AI-Agents | منصة الوكلاء",
@@ -60,7 +66,7 @@ with st.sidebar:
     st.caption("منصة موحدة لأربعة وكلاء ذكاء اصطناعي")
     mode = st.selectbox(
         "اختر طريقة العمل",
-        ["تلقائي — اختر الوكيل المناسب", "المحادثة", "البحث", "البرمجة", "التحليل", "مركز الوكلاء", "فريق الوكلاء"],
+        ["تلقائي — اختر الوكيل المناسب", "المحادثة", "البحث", "البرمجة", "التحليل", "مركز الوكلاء", "فريق الوكلاء", "سجل المهام"],
         index=0,
     )
     selected_hub_agent_id = None
@@ -125,125 +131,169 @@ for col, (icon, title, desc) in zip(cols, cards):
 if mode == "البرمجة":
     render_execution_panel()
 
-st.markdown("### المحادثة")
-for item in st.session_state.messages:
-    with st.chat_message(item["role"]):
-        st.markdown(item["content"])
-        if item.get("agent"):
-            st.caption(f"الوكيل المستخدم: {item['agent']}")
+if mode == "سجل المهام":
+    st.markdown("### سجل المهام المحفوظة")
+    saved_tasks = list_tasks(limit=100)
+    if not saved_tasks:
+        st.info("لا توجد مهام محفوظة حتى الآن. نفّذ مهمة من أحد الأوضاع لتظهر هنا.")
+    else:
+        task_labels = {
+            item["task_id"]: (
+                f'{item["created_at"]} — {item["title"][:75]} '
+                f'({{"success": "ناجحة", "partial": "ناجحة جزئياً", "failed": "فاشلة", "running": "قيد التنفيذ"}.get(item["status"], item["status"])})'
+            )
+            for item in saved_tasks
+        }
+        selected_task_id = st.selectbox(
+            "اختر مهمة لمراجعة تفاصيلها",
+            options=[item["task_id"] for item in saved_tasks],
+            format_func=lambda task_id: task_labels[task_id],
+        )
+        selected_task = get_task_details(selected_task_id)
+        if selected_task:
+            status_labels = {
+                "success": "ناجحة",
+                "partial": "ناجحة جزئياً",
+                "failed": "فاشلة",
+                "running": "قيد التنفيذ",
+            }
+            st.caption(
+                f'الحالة: {status_labels.get(selected_task["status"], selected_task["status"])} '
+                f'• تاريخ الإنشاء: {selected_task["created_at"]}'
+            )
+            st.markdown("**المهمة الأصلية**")
+            st.write(selected_task["title"])
+            if not selected_task["events"]:
+                st.info("لم تُسجّل نتائج لهذه المهمة بعد.")
+            for index, event in enumerate(selected_task["events"], start=1):
+                event_title = event["agent_id"] or "النظام"
+                event_status = "نجح" if event["status"] == "success" else "تعذّر"
+                with st.expander(f'{index}. {event_title} — {event_status}', expanded=index == len(selected_task["events"])):
+                    if event.get("content"):
+                        st.markdown(event["content"])
+                    if event.get("error"):
+                        st.error(event["error"])
+                    st.caption(event["created_at"])
+else:
+    st.markdown("### المحادثة")
+    for item in st.session_state.messages:
+        with st.chat_message(item["role"]):
+            st.markdown(item["content"])
+            if item.get("agent"):
+                st.caption(f"الوكيل المستخدم: {item['agent']}")
 
-prompt = st.chat_input("اكتب سؤالك أو المهمة التي تريد تنفيذها...")
-if prompt:
-    st.session_state.messages.append({"role": "user", "content": prompt})
-    with st.chat_message("user"):
-        st.markdown(prompt)
+    prompt = st.chat_input("اكتب سؤالك أو المهمة التي تريد تنفيذها...")
+    if prompt:
+        task_id = uuid.uuid4().hex\n    create_task(task_id, prompt)\n    team_results = []\n    task_events_saved = False\n    st.session_state.messages.append({"role": "user", "content": prompt})
+        with st.chat_message("user"):
+            st.markdown(prompt)
 
-    try:
-        with st.chat_message("assistant"):
-            with st.spinner("الوكلاء يعملون على طلبك..."):
-                sources = []
-                if mode == "فريق الوكلاء":
-                    if not selected_team_agent_ids:
-                        raise ValueError("اختر وكيلاً واحداً على الأقل لتكوين الفريق.")
-                    team_agents_by_id = {agent.agent_id: agent for agent in get_default_agents()}
-                    selected_team_agents = [team_agents_by_id[agent_id] for agent_id in selected_team_agent_ids]
-                    team_results = run_team(prompt, selected_team_agents, GeminiAgentExecutor())
-                    team_sections = []
-                    for team_agent, team_result in zip(selected_team_agents, team_results):
-                        if team_result.succeeded:
-                            team_sections.append("### " + team_agent.name + "\n\n" + team_result.content)
-                        else:
-                            team_sections.append("### " + team_agent.name + "\n\nتعذّر على هذا الوكيل إكمال المهمة: " + (team_result.error or "خطأ غير محدد"))
-                    answer = "\n\n---\n\n".join(team_sections)
-                    if not any(result.succeeded for result in team_results):
-                        raise RuntimeError("لم يتمكن أي وكيل في الفريق من إكمال المهمة.")
-                    used_agent = "فريق الوكلاء: " + "، ".join(agent.name for agent in selected_team_agents)
-                elif mode == "مركز الوكلاء":
-                    selected_agent = get_agent(selected_hub_agent_id)
-                    if selected_agent is None:
-                        raise RuntimeError("الوكيل المحدد غير موجود في السجل.")
-                    team_results = run_team(
-                        prompt,
-                        [selected_agent],
-                        GeminiAgentExecutor(),
-                    )
-                    agent_result = team_results[0]
-                    if not agent_result.succeeded:
-                        raise RuntimeError(agent_result.error or "تعذر تنفيذ الوكيل.")
-                    answer = agent_result.content
-                    used_agent = selected_agent.name
-                elif mode == "تلقائي — اختر الوكيل المناسب":
-                    answer = run_agent(prompt, history=st.session_state.agent_history)
-                    used_agent = "المنسّق التلقائي"
-                elif mode == "البحث":
-                    result = search_agent(prompt)
-                    answer = result.get("answer", "لم يتم العثور على إجابة.")
-                    sources = result.get("sources", [])
-                    search_error = result.get("error")
-                    used_agent = "البحث"
-                elif mode == "البرمجة":
-                    answer = coding_agent(prompt)
-                    used_agent = "البرمجة"
-                    execution_result = execute_generated_code_if_requested(prompt, answer)
-                elif mode == "التحليل":
-                    answer = analysis_agent(prompt)
-                    used_agent = "التحليل"
-                else:
-                    client = genai.Client(api_key=get_api_key())
-                    contents = list(st.session_state.chat_history[-20:])
-                    contents.append({"role": "user", "parts": [{"text": prompt}]})
-                    response = generate_content(client,
-                        model=GEMINI_MODEL,
-                        contents=contents,
-                    )
-                    answer = response.text or "لم أتمكن من إنشاء إجابة."
-                    st.session_state.chat_history.extend([
-                        {"role": "user", "parts": [{"text": prompt}]},
-                        {"role": "model", "parts": [{"text": answer}]},
-                    ])
-                    used_agent = "المحادثة"
+        try:
+            with st.chat_message("assistant"):
+                with st.spinner("الوكلاء يعملون على طلبك..."):
+                    sources = []
+                    if mode == "فريق الوكلاء":
+                        if not selected_team_agent_ids:
+                            raise ValueError("اختر وكيلاً واحداً على الأقل لتكوين الفريق.")
+                        team_agents_by_id = {agent.agent_id: agent for agent in get_default_agents()}
+                        selected_team_agents = [team_agents_by_id[agent_id] for agent_id in selected_team_agent_ids]
+                        team_results = run_team(prompt, selected_team_agents, GeminiAgentExecutor())
+                        team_sections = []
+                        for team_agent, team_result in zip(selected_team_agents, team_results):
+                            if team_result.succeeded:
+                                team_sections.append("### " + team_agent.name + "\n\n" + team_result.content)
+                            else:
+                                team_sections.append("### " + team_agent.name + "\n\nتعذّر على هذا الوكيل إكمال المهمة: " + (team_result.error or "خطأ غير محدد"))
+                        answer = "\n\n---\n\n".join(team_sections)
+                        if not any(result.succeeded for result in team_results):
+                            raise RuntimeError("لم يتمكن أي وكيل في الفريق من إكمال المهمة.")
+                        used_agent = "فريق الوكلاء: " + "، ".join(agent.name for agent in selected_team_agents)
+                    elif mode == "مركز الوكلاء":
+                        selected_agent = get_agent(selected_hub_agent_id)
+                        if selected_agent is None:
+                            raise RuntimeError("الوكيل المحدد غير موجود في السجل.")
+                        team_results = run_team(
+                            prompt,
+                            [selected_agent],
+                            GeminiAgentExecutor(),
+                        )
+                        agent_result = team_results[0]
+                        if not agent_result.succeeded:
+                            raise RuntimeError(agent_result.error or "تعذر تنفيذ الوكيل.")
+                        answer = agent_result.content
+                        used_agent = selected_agent.name
+                    elif mode == "تلقائي — اختر الوكيل المناسب":
+                        answer = run_agent(prompt, history=st.session_state.agent_history)
+                        used_agent = "المنسّق التلقائي"
+                    elif mode == "البحث":
+                        result = search_agent(prompt)
+                        answer = result.get("answer", "لم يتم العثور على إجابة.")
+                        sources = result.get("sources", [])
+                        search_error = result.get("error")
+                        used_agent = "البحث"
+                    elif mode == "البرمجة":
+                        answer = coding_agent(prompt)
+                        used_agent = "البرمجة"
+                        execution_result = execute_generated_code_if_requested(prompt, answer)
+                    elif mode == "التحليل":
+                        answer = analysis_agent(prompt)
+                        used_agent = "التحليل"
+                    else:
+                        client = genai.Client(api_key=get_api_key())
+                        contents = list(st.session_state.chat_history[-20:])
+                        contents.append({"role": "user", "parts": [{"text": prompt}]})
+                        response = generate_content(client,
+                            model=GEMINI_MODEL,
+                            contents=contents,
+                        )
+                        answer = response.text or "لم أتمكن من إنشاء إجابة."
+                        st.session_state.chat_history.extend([
+                            {"role": "user", "parts": [{"text": prompt}]},
+                            {"role": "model", "parts": [{"text": answer}]},
+                        ])
+                        used_agent = "المحادثة"
 
-            st.markdown(answer)
-            if mode == "البرمجة" and execution_result is not None:
-                if execution_result.get("status") == "no_python_code":
-                    st.warning("طلبت تشغيل الكود، لكن الوكيل لم يُرجع كتلة Python مستقلة قابلة للتشغيل.")
-                elif execution_result.get("status") == "ambiguous_python_blocks":
-                    st.warning("أعاد الوكيل أكثر من كتلة Python؛ لم نشغّل أيّاً منها لتجنب تنفيذ كتلة غير مقصودة.")
-                elif execution_result.get("status") == "agent_managed_sandbox_code":
-                    st.warning("أعاد الوكيل كوداً يحاول إدارة Daytona بنفسه؛ لم ننفّذه. يجب أن يقدّم كود المهمة فقط ليشغّله التطبيق عبر Daytona.")
-                else:
-                    st.success("تم تنفيذ كود الوكيل داخل بيئة Daytona.")
-                    st.caption(f"معرّف بيئة Daytona: {execution_result.get('sandbox_id', 'غير متاح')}")
-                    if execution_result.get("cleanup_status") == "success":
-                        st.caption("تم إغلاق بيئة Daytona بنجاح.")
-                    elif execution_result.get("cleanup_status") == "failed":
-                        st.warning("تعذر تأكيد إغلاق بيئة Daytona؛ راجع سجلات التطبيق.")
-                    if execution_result.get("stdout"):
-                        st.markdown("**مخرجات التنفيذ**")
-                        st.code(execution_result["stdout"], language="text")
-                    if execution_result.get("stderr"):
-                        st.warning("رسائل الخطأ القياسية:")
-                        st.code(execution_result["stderr"], language="text")
-            if sources:
-                with st.expander("المصادر التي أعادها البحث"):
-                    for source in sources:
-                        st.markdown(f"- {source}")
-            if mode == "البحث" and search_error:
-                st.warning("تعذر إكمال البحث. هذه تفاصيل تقنية منقّحة للمساعدة في التشخيص:")
-                st.code(search_error, language="text")
-            st.caption(f"الوكيل المستخدم: {used_agent}")
-        st.session_state.messages.append({
-            "role": "assistant", "content": answer, "agent": used_agent
-        })
-    except Exception as exc:
-        # Keep credentials and stack traces out of the UI while showing a
-        # redacted provider error that helps diagnose deployment issues.
-        logger.exception("Agent request failed")
-        safe_message = friendly_error_message(exc)
-        detail = redact_error_detail(exc)
-        with st.chat_message("assistant"):
-            st.error(safe_message)
-            st.caption(f"تفاصيل تقنية (بعد إخفاء البيانات الحساسة): {detail}")
-        st.session_state.messages.append({
-            "role": "assistant", "content": safe_message, "agent": "النظام"
-        })
+                st.markdown(answer)
+                if mode == "البرمجة" and execution_result is not None:
+                    if execution_result.get("status") == "no_python_code":
+                        st.warning("طلبت تشغيل الكود، لكن الوكيل لم يُرجع كتلة Python مستقلة قابلة للتشغيل.")
+                    elif execution_result.get("status") == "ambiguous_python_blocks":
+                        st.warning("أعاد الوكيل أكثر من كتلة Python؛ لم نشغّل أيّاً منها لتجنب تنفيذ كتلة غير مقصودة.")
+                    elif execution_result.get("status") == "agent_managed_sandbox_code":
+                        st.warning("أعاد الوكيل كوداً يحاول إدارة Daytona بنفسه؛ لم ننفّذه. يجب أن يقدّم كود المهمة فقط ليشغّله التطبيق عبر Daytona.")
+                    else:
+                        st.success("تم تنفيذ كود الوكيل داخل بيئة Daytona.")
+                        st.caption(f"معرّف بيئة Daytona: {execution_result.get('sandbox_id', 'غير متاح')}")
+                        if execution_result.get("cleanup_status") == "success":
+                            st.caption("تم إغلاق بيئة Daytona بنجاح.")
+                        elif execution_result.get("cleanup_status") == "failed":
+                            st.warning("تعذر تأكيد إغلاق بيئة Daytona؛ راجع سجلات التطبيق.")
+                        if execution_result.get("stdout"):
+                            st.markdown("**مخرجات التنفيذ**")
+                            st.code(execution_result["stdout"], language="text")
+                        if execution_result.get("stderr"):
+                            st.warning("رسائل الخطأ القياسية:")
+                            st.code(execution_result["stderr"], language="text")
+                if sources:
+                    with st.expander("المصادر التي أعادها البحث"):
+                        for source in sources:
+                            st.markdown(f"- {source}")
+                if mode == "البحث" and search_error:
+                    st.warning("تعذر إكمال البحث. هذه تفاصيل تقنية منقّحة للمساعدة في التشخيص:")
+                    st.code(search_error, language="text")
+                st.caption(f"الوكيل المستخدم: {used_agent}")
+            st.session_state.messages.append({
+                "role": "assistant", "content": answer, "agent": used_agent
+            })
+        except Exception as exc:
+            # Keep credentials and stack traces out of the UI while showing a
+            # redacted provider error that helps diagnose deployment issues.
+            logger.exception("Agent request failed")
+            safe_message = friendly_error_message(exc)
+            detail = redact_error_detail(exc)
+            with st.chat_message("assistant"):
+                st.error(safe_message)
+                st.caption(f"تفاصيل تقنية (بعد إخفاء البيانات الحساسة): {detail}")
+            st.session_state.messages.append({
+                "role": "assistant", "content": safe_message, "agent": "النظام"
+            })
