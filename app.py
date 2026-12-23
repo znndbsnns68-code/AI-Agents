@@ -253,6 +253,23 @@ else:
                         ])
                         used_agent = "المحادثة"
 
+                if mode in {"فريق الوكلاء", "مركز الوكلاء"}:
+                    for saved_result in team_results:
+                        add_task_event(
+                            task_id, saved_result.agent_id, saved_result.status,
+                            content=saved_result.content or None, error=saved_result.error,
+                        )
+                    task_events_saved = True
+                    task_status = (
+                        "success" if all(item.succeeded for item in team_results)
+                        else "partial" if any(item.succeeded for item in team_results)
+                        else "failed"
+                    )
+                else:
+                    add_task_event(task_id, None, "success", content=answer)
+                    task_events_saved = True
+                    task_status = "success"
+                update_task_status(task_id, task_status)
                 st.markdown(answer)
                 if mode == "البرمجة" and execution_result is not None:
                     if execution_result.get("status") == "no_python_code":
@@ -286,6 +303,15 @@ else:
                 "role": "assistant", "content": answer, "agent": used_agent
             })
         except Exception as exc:
+            if not task_events_saved:
+                if team_results:
+                    for saved_result in team_results:
+                        add_task_event(
+                            task_id, saved_result.agent_id, saved_result.status,
+                            content=saved_result.content or None, error=saved_result.error,
+                        )
+                add_task_event(task_id, None, "error", error=friendly_error_message(exc))
+            update_task_status(task_id, "failed")
             # Keep credentials and stack traces out of the UI while showing a
             # redacted provider error that helps diagnose deployment issues.
             logger.exception("Agent request failed")
