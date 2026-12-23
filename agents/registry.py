@@ -77,3 +77,9 @@ def get_default_agents() -> tuple[AgentDefinition, ...]:
 def get_agent(agent_id: str) -> AgentDefinition | None:
     """Find an enabled or disabled built-in agent by its stable identifier."""
     return next((agent for agent in _DEFAULT_AGENTS if agent.agent_id == agent_id), None)
+
+
+def get_available_agents(owner_id: str = "default") -> tuple[AgentDefinition, ...]:
+    """Return built-in agents plus custom agents owned by this browser session."""
+    from database.db import list_custom_agents
+    return get_default_agents() + list_custom_agents(owner_id=owner_id)

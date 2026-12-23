@@ -11,7 +11,8 @@ from agent import run_agent
 from search_agent import search_agent
 from coding_agent import coding_agent, execute_generated_code_if_requested
 from analysis_agent import analysis_agent
-from agents.registry import get_agent, get_default_agents
+from agents.registry import get_agent, get_available_agents
+from custom_agents_ui import render_custom_agents_page
 from core.gemini_executor import GeminiAgentExecutor
 from core.orchestrator import run_team
 from execution_ui import render_execution_panel
@@ -68,13 +69,13 @@ with st.sidebar:
     st.caption("منصة موحدة لأربعة وكلاء ذكاء اصطناعي")
     mode = st.selectbox(
         "اختر طريقة العمل",
-        ["تلقائي — اختر الوكيل المناسب", "المحادثة", "البحث", "البرمجة", "التحليل", "مركز الوكلاء", "فريق الوكلاء", "سجل المهام"],
+        ["تلقائي — اختر الوكيل المناسب", "المحادثة", "البحث", "البرمجة", "التحليل", "مركز الوكلاء", "فريق الوكلاء", "سجل المهام", "إنشاء وإدارة الوكلاء"],
         index=0,
     )
     selected_hub_agent_id = None
     selected_team_agent_ids = []
     if mode == "فريق الوكلاء":
-        team_agents = get_default_agents()
+        team_agents = get_available_agents(owner_id=st.session_state.task_history_owner_id)
         default_team_names = [agent.name for agent in team_agents if agent.agent_id in {"researcher", "analyst", "writer"}]
         selected_team_names = st.multiselect(
             "اختر أعضاء الفريق (بالترتيب)",
@@ -85,7 +86,7 @@ with st.sidebar:
         selected_team_agent_ids = [team_agents_by_name[name].agent_id for name in selected_team_names]
         st.caption("ينفّذ الفريق الوكلاء بالتتابع، وينقل مخرجات كل وكيل إلى الوكيل التالي.")
     if mode == "مركز الوكلاء":
-        hub_agents = get_default_agents()
+        hub_agents = get_available_agents(owner_id=st.session_state.task_history_owner_id)
         selected_hub_agent_name = st.selectbox(
             "اختر الوكيل المتخصص",
             [agent.name for agent in hub_agents],
@@ -133,7 +134,9 @@ for col, (icon, title, desc) in zip(cols, cards):
 if mode == "البرمجة":
     render_execution_panel()
 
-if mode == "سجل المهام":
+if mode == "إنشاء وإدارة الوكلاء":
+    render_custom_agents_page(st.session_state.task_history_owner_id)
+elif mode == "سجل المهام":
     st.markdown("### سجل المهام المحفوظة")
     saved_tasks = list_tasks(limit=100, owner_id=st.session_state.task_history_owner_id)
     if not saved_tasks:
@@ -201,7 +204,7 @@ else:
                     if mode == "فريق الوكلاء":
                         if not selected_team_agent_ids:
                             raise ValueError("اختر وكيلاً واحداً على الأقل لتكوين الفريق.")
-                        team_agents_by_id = {agent.agent_id: agent for agent in get_default_agents()}
+                        team_agents_by_id = {agent.agent_id: agent for agent in get_available_agents(owner_id=st.session_state.task_history_owner_id)}
                         selected_team_agents = [team_agents_by_id[agent_id] for agent_id in selected_team_agent_ids]
                         team_results = run_team(prompt, selected_team_agents, GeminiAgentExecutor())
                         team_sections = []
