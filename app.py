@@ -133,7 +133,7 @@ if mode == "البرمجة":
 
 if mode == "سجل المهام":
     st.markdown("### سجل المهام المحفوظة")
-    saved_tasks = list_tasks(limit=100)
+    saved_tasks = list_tasks(limit=100, owner_id=st.session_state.task_history_owner_id)
     if not saved_tasks:
         st.info("لا توجد مهام محفوظة حتى الآن. نفّذ مهمة من أحد الأوضاع لتظهر هنا.")
     else:
@@ -149,7 +149,7 @@ if mode == "سجل المهام":
             options=[item["task_id"] for item in saved_tasks],
             format_func=lambda task_id: task_labels[task_id],
         )
-        selected_task = get_task_details(selected_task_id)
+        selected_task = get_task_details(selected_task_id, owner_id=st.session_state.task_history_owner_id)
         if selected_task:
             status_labels = {
                 "success": "ناجحة",
@@ -185,7 +185,7 @@ else:
     prompt = st.chat_input("اكتب سؤالك أو المهمة التي تريد تنفيذها...")
     if prompt:
         task_id = uuid.uuid4().hex
-        create_task(task_id, prompt)
+        create_task(task_id, prompt, owner_id=st.session_state.task_history_owner_id)
         team_results = []
         task_events_saved = False
         st.session_state.messages.append({"role": "user", "content": prompt})
