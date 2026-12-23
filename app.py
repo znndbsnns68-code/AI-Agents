@@ -21,7 +21,7 @@ from database.db import (
     add_task_event, create_task, get_task_details, initialize_database,
     list_tasks, update_task_status,
 )
-from supabase_auth import render_auth_gate
+from app_auth import render_auth_gate
 
 logger = logging.getLogger(__name__)
 st.set_page_config(
