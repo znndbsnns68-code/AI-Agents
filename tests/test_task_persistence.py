@@ -37,6 +37,21 @@ class TaskPersistenceTests(unittest.TestCase):
             )
             self.assertEqual(details["events"][1]["content"], "Final report")
 
+    def test_task_history_is_isolated_by_owner(self):
+        with tempfile.TemporaryDirectory() as directory:
+            db_path = Path(directory) / "hub.sqlite3"
+            initialize_database(db_path)
+            create_task("private-task", "Private prompt", owner_id="browser-a", db_path=db_path)
+            self.assertEqual(
+                len(list_tasks(owner_id="browser-a", db_path=db_path)), 1
+            )
+            self.assertEqual(
+                list_tasks(owner_id="browser-b", db_path=db_path), []
+            )
+            self.assertIsNone(
+                get_task_details("private-task", owner_id="browser-b", db_path=db_path)
+            )
+
     def test_missing_task_returns_none(self):
         with tempfile.TemporaryDirectory() as directory:
             db_path = Path(directory) / "hub.sqlite3"

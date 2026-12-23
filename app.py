@@ -60,6 +60,8 @@ if "chat_history" not in st.session_state:
     st.session_state.chat_history = []
 if "agent_history" not in st.session_state:
     st.session_state.agent_history = []
+if "task_history_owner_id" not in st.session_state:
+    st.session_state.task_history_owner_id = uuid.uuid4().hex
 
 with st.sidebar:
     st.markdown("## 🤖 AI-Agents")
