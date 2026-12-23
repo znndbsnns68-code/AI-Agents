@@ -4,7 +4,7 @@ import sys
 import types
 import unittest
 from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import MagicMock, Mock, patch
 
 from src.execution.daytona_adapter import DaytonaSandboxAdapter
 from src.execution.adapters import ExecutionError
@@ -12,13 +12,13 @@ from src.execution.adapters import ExecutionError
 
 class DaytonaAdapterTests(unittest.TestCase):
     def make_sdk(self, exit_code=0, stdout="42", stderr=""):
-        sandbox = Mock()
+        sandbox = MagicMock()
         sandbox.id = "test-daytona-sandbox"
         sandbox.state = "started"
         sandbox.process.run.return_value = SimpleNamespace(
             exit_code=exit_code, stdout=stdout, stderr=stderr
         )
-        client = Mock()
+        client = MagicMock()
         client.__enter__.return_value = client
         client.v2.create.return_value = sandbox
         sdk = types.SimpleNamespace(
@@ -41,7 +41,7 @@ class DaytonaAdapterTests(unittest.TestCase):
             wait_seconds=60,
             persistent=False,
             lifecycle_policy={"timeout_seconds": 60, "on_timeout": "delete"},
-            network_policy={"block_all": True}
+            network_policy={"block_all": True},
         )
         _, kwargs = sandbox.process.run.call_args
         self.assertEqual(kwargs["argv"][:2], ["python", "-c"])
