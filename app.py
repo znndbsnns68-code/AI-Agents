@@ -60,10 +60,22 @@ with st.sidebar:
     st.caption("منصة موحدة لأربعة وكلاء ذكاء اصطناعي")
     mode = st.selectbox(
         "اختر طريقة العمل",
-        ["تلقائي — اختر الوكيل المناسب", "المحادثة", "البحث", "البرمجة", "التحليل", "مركز الوكلاء"],
+        ["تلقائي — اختر الوكيل المناسب", "المحادثة", "البحث", "البرمجة", "التحليل", "مركز الوكلاء", "فريق الوكلاء"],
         index=0,
     )
     selected_hub_agent_id = None
+    selected_team_agent_ids = []
+    if mode == "فريق الوكلاء":
+        team_agents = get_default_agents()
+        default_team_names = [agent.name for agent in team_agents if agent.agent_id in {"researcher", "analyst", "writer"}]
+        selected_team_names = st.multiselect(
+            "اختر أعضاء الفريق (بالترتيب)",
+            [agent.name for agent in team_agents],
+            default=default_team_names,
+        )
+        team_agents_by_name = {agent.name: agent for agent in team_agents}
+        selected_team_agent_ids = [team_agents_by_name[name].agent_id for name in selected_team_names]
+        st.caption("ينفّذ الفريق الوكلاء بالتتابع، وينقل مخرجات كل وكيل إلى الوكيل التالي.")
     if mode == "مركز الوكلاء":
         hub_agents = get_default_agents()
         selected_hub_agent_name = st.selectbox(
@@ -130,7 +142,23 @@ if prompt:
         with st.chat_message("assistant"):
             with st.spinner("الوكلاء يعملون على طلبك..."):
                 sources = []
-                if mode == "مركز الوكلاء":
+                if mode == "فريق الوكلاء":
+                    if not selected_team_agent_ids:
+                        raise ValueError("اختر وكيلاً واحداً على الأقل لتكوين الفريق.")
+                    team_agents_by_id = {agent.agent_id: agent for agent in get_default_agents()}
+                    selected_team_agents = [team_agents_by_id[agent_id] for agent_id in selected_team_agent_ids]
+                    team_results = run_team(prompt, selected_team_agents, GeminiAgentExecutor())
+                    team_sections = []
+                    for team_agent, team_result in zip(selected_team_agents, team_results):
+                        if team_result.succeeded:
+                            team_sections.append("### " + team_agent.name + "\n\n" + team_result.content)
+                        else:
+                            team_sections.append("### " + team_agent.name + "\n\nتعذّر على هذا الوكيل إكمال المهمة: " + (team_result.error or "خطأ غير محدد"))
+                    answer = "\n\n---\n\n".join(team_sections)
+                    if not any(result.succeeded for result in team_results):
+                        raise RuntimeError("لم يتمكن أي وكيل في الفريق من إكمال المهمة.")
+                    used_agent = "فريق الوكلاء: " + "، ".join(agent.name for agent in selected_team_agents)
+                elif mode == "مركز الوكلاء":
                     selected_agent = get_agent(selected_hub_agent_id)
                     if selected_agent is None:
                         raise RuntimeError("الوكيل المحدد غير موجود في السجل.")
