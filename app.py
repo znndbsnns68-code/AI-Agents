@@ -140,7 +140,7 @@ if mode == "سجل المهام":
         task_labels = {
             item["task_id"]: (
                 f'{item["created_at"]} — {item["title"][:75]} '
-                f'({{"success": "ناجحة", "partial": "ناجحة جزئياً", "failed": "فاشلة", "running": "قيد التنفيذ"}.get(item["status"], item["status"])})'
+                f'— {item["status"]}'
             )
             for item in saved_tasks
         }
