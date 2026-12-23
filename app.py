@@ -73,7 +73,8 @@ with st.sidebar:
             [agent.name for agent in team_agents],
             default=default_team_names,
         )
-        selected_team_agent_ids = [agent.agent_id for agent in team_agents if agent.name in selected_team_names]
+        team_agents_by_name = {agent.name: agent for agent in team_agents}
+        selected_team_agent_ids = [team_agents_by_name[name].agent_id for name in selected_team_names]
         st.caption("ينفّذ الفريق الوكلاء بالتتابع، وينقل مخرجات كل وكيل إلى الوكيل التالي.")
     if mode == "مركز الوكلاء":
         hub_agents = get_default_agents()
@@ -144,7 +145,8 @@ if prompt:
                 if mode == "فريق الوكلاء":
                     if not selected_team_agent_ids:
                         raise ValueError("اختر وكيلاً واحداً على الأقل لتكوين الفريق.")
-                    selected_team_agents = [agent for agent in get_default_agents() if agent.agent_id in selected_team_agent_ids]
+                    team_agents_by_id = {agent.agent_id: agent for agent in get_default_agents()}
+                    selected_team_agents = [team_agents_by_id[agent_id] for agent_id in selected_team_agent_ids]
                     team_results = run_team(prompt, selected_team_agents, GeminiAgentExecutor())
                     team_sections = []
                     for team_agent, team_result in zip(selected_team_agents, team_results):
