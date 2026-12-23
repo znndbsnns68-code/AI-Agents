@@ -1,4 +1,4 @@
-"""Tests for the coding agent's explicit E2B execution handoff."""
+"""Tests for the coding agent's explicit Daytona execution handoff."""
 import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
@@ -7,11 +7,11 @@ from coding_agent import execute_generated_code_if_requested
 from src.execution.adapters import ExecutionDisabledError
 
 
-class CodingAgentE2BTests(unittest.TestCase):
+class CodingAgentDaytonaTests(unittest.TestCase):
     def test_generation_without_explicit_run_intent_never_executes(self):
         with patch("coding_agent.get_execution_manager") as manager_factory:
             result = execute_generated_code_if_requested(
-                "اكتب دالة تجمع رقمين", "```python\ndef add(a, b):\n    return a + b\n```"
+                "اكتب دالة تجمع رقمين", "Python: def add(a, b): return a + b"
             )
         self.assertIsNone(result)
         manager_factory.assert_not_called()
@@ -72,7 +72,7 @@ class CodingAgentE2BTests(unittest.TestCase):
         )
         with patch("coding_agent.get_execution_manager", return_value=manager):
             result = execute_generated_code_if_requested(
-                "اطلب من الوكيل تنفيذ البرنامج فعلياً داخل E2B",
+                "اطلب من الوكيل تنفيذ البرنامج فعلياً داخل Daytona",
                 "```python\nprint(100 + 250)\n```",
             )
         manager.execute.assert_called_once_with(
@@ -82,8 +82,8 @@ class CodingAgentE2BTests(unittest.TestCase):
 
     def test_generated_nested_sandbox_code_is_rejected(self):
         answer = (
-            "```python\nfrom e2b_code_interpreter import Sandbox\n"
-            "sandbox = Sandbox()\nprint(100 + 250)\n```"
+            "```python\nfrom daytona import Daytona\n"
+            "daytona = Daytona()\nprint(100 + 250)\n```"
         )
         with patch("coding_agent.get_execution_manager") as manager_factory:
             result = execute_generated_code_if_requested("شغّل الكود", answer)

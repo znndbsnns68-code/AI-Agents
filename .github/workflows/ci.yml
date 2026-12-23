@@ -17,7 +17,9 @@ jobs:
         run: python -m pip install -r requirements.txt
       - name: Compile Python files
         run: python -m compileall -q .
-      - name: Run unit tests
+      - name: Run unit tests and optional live Daytona smoke test
+        env:
+          DAYTONA_API_KEY: ${{ secrets.DAYTONA_API_KEY }}
         run: python -m unittest discover -v
       - name: Verify Gemini API connection
         env:

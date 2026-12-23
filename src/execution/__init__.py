@@ -6,6 +6,7 @@ from .adapters import (
     ExecutionError,
 )
 from .manager import ExecutionManager, get_execution_manager
+from .daytona_adapter import DaytonaSandboxAdapter
 
 __all__ = [
     "DisabledExecutionAdapter",
@@ -13,5 +14,6 @@ __all__ = [
     "ExecutionDisabledError",
     "ExecutionError",
     "ExecutionManager",
+    "DaytonaSandboxAdapter",
     "get_execution_manager",
 ]
