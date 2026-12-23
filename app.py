@@ -16,7 +16,8 @@ from custom_agents_ui import render_custom_agents_page
 from core.gemini_executor import GeminiAgentExecutor
 from core.orchestrator import run_team
 from execution_ui import render_execution_panel
-from database.db import configure_supabase, (
+from database.db import (
+    configure_supabase,
     add_task_event, create_task, get_task_details, initialize_database,
     list_tasks, update_task_status,
 )
