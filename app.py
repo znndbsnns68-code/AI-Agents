@@ -10,6 +10,9 @@ from agent import run_agent
 from search_agent import search_agent
 from coding_agent import coding_agent, execute_generated_code_if_requested
 from analysis_agent import analysis_agent
+from agents.registry import get_agent, get_default_agents
+from core.gemini_executor import GeminiAgentExecutor
+from core.orchestrator import run_team
 from execution_ui import render_execution_panel
 
 logger = logging.getLogger(__name__)
@@ -57,9 +60,20 @@ with st.sidebar:
     st.caption("منصة موحدة لأربعة وكلاء ذكاء اصطناعي")
     mode = st.selectbox(
         "اختر طريقة العمل",
-        ["تلقائي — اختر الوكيل المناسب", "المحادثة", "البحث", "البرمجة", "التحليل"],
+        ["تلقائي — اختر الوكيل المناسب", "المحادثة", "البحث", "البرمجة", "التحليل", "مركز الوكلاء"],
         index=0,
     )
+    selected_hub_agent_id = None
+    if mode == "مركز الوكلاء":
+        hub_agents = get_default_agents()
+        selected_hub_agent_name = st.selectbox(
+            "اختر الوكيل المتخصص",
+            [agent.name for agent in hub_agents],
+        )
+        selected_hub_agent_id = next(
+            agent.agent_id for agent in hub_agents
+            if agent.name == selected_hub_agent_name
+        )
     st.divider()
     st.markdown("### الوكلاء المتاحون")
     st.markdown("- 💬 **المحادثة:** الأسئلة العامة والحوار")
@@ -116,7 +130,21 @@ if prompt:
         with st.chat_message("assistant"):
             with st.spinner("الوكلاء يعملون على طلبك..."):
                 sources = []
-                if mode == "تلقائي — اختر الوكيل المناسب":
+                if mode == "مركز الوكلاء":
+                    selected_agent = get_agent(selected_hub_agent_id)
+                    if selected_agent is None:
+                        raise RuntimeError("الوكيل المحدد غير موجود في السجل.")
+                    team_results = run_team(
+                        prompt,
+                        [selected_agent],
+                        GeminiAgentExecutor(),
+                    )
+                    agent_result = team_results[0]
+                    if not agent_result.succeeded:
+                        raise RuntimeError(agent_result.error or "تعذر تنفيذ الوكيل.")
+                    answer = agent_result.content
+                    used_agent = selected_agent.name
+                elif mode == "تلقائي — اختر الوكيل المناسب":
                     answer = run_agent(prompt, history=st.session_state.agent_history)
                     used_agent = "المنسّق التلقائي"
                 elif mode == "البحث":
