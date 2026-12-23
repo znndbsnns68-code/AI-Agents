@@ -184,7 +184,11 @@ else:
 
     prompt = st.chat_input("اكتب سؤالك أو المهمة التي تريد تنفيذها...")
     if prompt:
-        task_id = uuid.uuid4().hex\n    create_task(task_id, prompt)\n    team_results = []\n    task_events_saved = False\n    st.session_state.messages.append({"role": "user", "content": prompt})
+        task_id = uuid.uuid4().hex
+        create_task(task_id, prompt)
+        team_results = []
+        task_events_saved = False
+        st.session_state.messages.append({"role": "user", "content": prompt})
         with st.chat_message("user"):
             st.markdown(prompt)
 
