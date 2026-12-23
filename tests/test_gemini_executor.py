@@ -4,6 +4,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from agents.registry import get_agent
+from config import GEMINI_MODEL
 from core.gemini_executor import GeminiAgentExecutor
 
 
@@ -16,11 +17,11 @@ class GeminiAgentExecutorTests(unittest.TestCase):
             result = executor(get_agent("writer"), "اكتب تقريراً", [])
 
         self.assertEqual(result, "تم إنجاز المهمة")
-        kwargs = generate.call_args.kwargs
         self.assertIs(generate.call_args.args[0], client)
-        self.assertEqual(kwargs["contents"] and kwargs["model"], kwargs["model"])
-        self.assertIn("وكيل الكتابة", kwargs["contents"])
-        self.assertIn("اكتب تقريراً", kwargs["contents"])
+        self.assertEqual(generate.call_args.kwargs["model"], GEMINI_MODEL)
+        prompt = generate.call_args.kwargs["contents"]
+        self.assertIn("وكيل الكتابة", prompt)
+        self.assertIn("اكتب تقريراً", prompt)
 
     def test_executor_includes_successful_previous_results(self):
         from agents.base import AgentResult
