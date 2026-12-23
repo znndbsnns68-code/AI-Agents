@@ -30,3 +30,17 @@
 - تشغيل الأكواد لا يتم على خادم Streamlit. عند غياب مفتاح Daytona يبقى التنفيذ معطلاً (fail-closed)، ولا يوجد fallback محلي.
 - ينشئ التطبيق Sandbox مؤقتاً لكل طلب مع حظر كل اتصالات الشبكة الصادرة، ويرسل الشيفرة عبر وسيط argv مشفر Base64 لتجنب تفسيرها بواسطة shell، ثم يطلب حذف البيئة وينتظر تأكيد الحذف.
 - اختبارات الوحدة تستخدم محاكاة SDK فقط ولا تثبت الاتصال الفعلي بخدمة Daytona. الاختبار الحي يحتاج إلى `DAYTONA_API_KEY` صالحاً في بيئة النشر.
+
+
+## Supabase hosted persistence and authentication
+
+For Streamlit Cloud, configure these values in the app's **Settings → Secrets**:
+```toml
+SUPABASE_URL = "https://YOUR_PROJECT_REF.supabase.co"
+SUPABASE_ANON_KEY = "YOUR_SUPABASE_PUBLISHABLE_OR_ANON_KEY"
+```
+Use the project's publishable key (or legacy anon key). **Never put the Secret/service_role key in Streamlit Secrets or client-facing application code.**
+
+Before launching the updated app, open the Supabase project's SQL Editor and run the complete script in `supabase/schema.sql`. It creates the persistent agent/task tables and enables row-level security so signed-in users can access only their own rows.
+
+The app uses Supabase email/password authentication. If email confirmation is enabled, confirm the signup email before signing in. Existing SQLite records are not automatically migrated; the previous hosted SQLite database may already have been ephemeral.
