@@ -11,7 +11,7 @@ from agent import run_agent
 from search_agent import search_agent
 from coding_agent import coding_agent, execute_generated_code_if_requested
 from analysis_agent import analysis_agent
-from agents.registry import get_agent, get_available_agents
+from agents.registry import get_available_agents
 from custom_agents_ui import render_custom_agents_page
 from core.gemini_executor import GeminiAgentExecutor
 from core.orchestrator import run_team
