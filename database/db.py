@@ -29,6 +29,8 @@ def initialize_database(db_path: str | Path = DEFAULT_DB_PATH) -> Path:
                 instructions TEXT NOT NULL,
                 enabled INTEGER NOT NULL DEFAULT 1,
                 is_custom INTEGER NOT NULL DEFAULT 0,
+                icon TEXT NOT NULL DEFAULT '🤖',
+                owner_id TEXT NOT NULL DEFAULT 'default',
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
             );
 
@@ -53,6 +55,12 @@ def initialize_database(db_path: str | Path = DEFAULT_DB_PATH) -> Path:
             );
             """
         )
+        agent_columns = {row["name"] for row in connection.execute("PRAGMA table_info(agent_definitions)")}
+        if "icon" not in agent_columns:
+            connection.execute("ALTER TABLE agent_definitions ADD COLUMN icon TEXT NOT NULL DEFAULT '🤖'")
+        if "owner_id" not in agent_columns:
+            connection.execute("ALTER TABLE agent_definitions ADD COLUMN owner_id TEXT NOT NULL DEFAULT 'default'")
+        connection.execute("CREATE INDEX IF NOT EXISTS idx_agents_owner ON agent_definitions(owner_id, created_at DESC)")
         task_columns = {
             row["name"] for row in connection.execute("PRAGMA table_info(tasks)")
         }
@@ -144,3 +152,67 @@ def get_task_details(task_id: str, owner_id: str = "default",
     result = dict(task)
     result["events"] = [dict(row) for row in events]
     return result
+
+
+def save_agent_definition(agent, owner_id: str = "default",
+                          db_path: str | Path = DEFAULT_DB_PATH) -> None:
+    """Create or update a user-owned custom agent definition."""
+    required = ("agent_id", "name", "role", "description", "instructions")
+    if any(not str(getattr(agent, field, "")).strip() for field in required):
+        raise ValueError("All agent fields are required")
+    if not getattr(agent, "is_custom", False):
+        raise ValueError("Only custom agent definitions can be saved")
+    with _connect(db_path) as connection:
+        connection.execute(
+            """INSERT INTO agent_definitions
+               (agent_id, name, role, description, instructions, enabled,
+                is_custom, icon, owner_id)
+               VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)
+               ON CONFLICT(agent_id) DO UPDATE SET
+                 name=excluded.name, role=excluded.role,
+                 description=excluded.description,
+                 instructions=excluded.instructions,
+                 enabled=excluded.enabled, icon=excluded.icon
+               WHERE agent_definitions.owner_id=excluded.owner_id
+                 AND agent_definitions.is_custom=1""",
+            (agent.agent_id, agent.name.strip(), agent.role.strip(),
+             agent.description.strip(), agent.instructions.strip(),
+             int(agent.enabled), agent.icon or "🤖", owner_id),
+        )
+        saved = connection.execute(
+            "SELECT 1 FROM agent_definitions WHERE agent_id=? AND owner_id=? AND is_custom=1",
+            (agent.agent_id, owner_id),
+        ).fetchone()
+        if saved is None:
+            raise ValueError("Agent ID already exists or is not owned by this session")
+
+
+def list_custom_agents(owner_id: str = "default",
+                       db_path: str | Path = DEFAULT_DB_PATH):
+    """Return custom agents owned by the current browser session."""
+    from agents.base import AgentDefinition
+    with _connect(db_path) as connection:
+        rows = connection.execute(
+            """SELECT agent_id, name, role, description, instructions,
+                      enabled, icon, is_custom
+               FROM agent_definitions
+               WHERE owner_id=? AND is_custom=1
+               ORDER BY created_at DESC, rowid DESC""",
+            (owner_id,),
+        ).fetchall()
+    return tuple(AgentDefinition(
+        agent_id=row["agent_id"], name=row["name"], role=row["role"],
+        description=row["description"], instructions=row["instructions"],
+        enabled=bool(row["enabled"]), icon=row["icon"], is_custom=True,
+    ) for row in rows)
+
+
+def delete_custom_agent(agent_id: str, owner_id: str = "default",
+                        db_path: str | Path = DEFAULT_DB_PATH) -> bool:
+    """Delete only a custom agent owned by the current browser session."""
+    with _connect(db_path) as connection:
+        cursor = connection.execute(
+            "DELETE FROM agent_definitions WHERE agent_id=? AND owner_id=? AND is_custom=1",
+            (agent_id, owner_id),
+        )
+        return cursor.rowcount == 1
