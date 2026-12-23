@@ -3,3 +3,4 @@ python-dotenv
 ddgs>=9.0,<10.0
 streamlit>=1.40,<2
 daytona>=2,<3
+supabase>=2.0,<3.0

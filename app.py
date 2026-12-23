@@ -17,19 +17,24 @@ from core.gemini_executor import GeminiAgentExecutor
 from core.orchestrator import run_team
 from execution_ui import render_execution_panel
 from database.db import (
+    configure_supabase,
     add_task_event, create_task, get_task_details, initialize_database,
     list_tasks, update_task_status,
 )
+from app_auth import render_auth_gate
 
 logger = logging.getLogger(__name__)
-initialize_database()
-
 st.set_page_config(
     page_title="AI-Agents | منصة الوكلاء",
     page_icon="🤖",
     layout="wide",
     initial_sidebar_state="expanded",
 )
+
+# Require a real Supabase account; the authenticated UUID owns all persistent rows.
+supabase_client, authenticated_user = render_auth_gate()
+configure_supabase(supabase_client)
+initialize_database()
 
 st.markdown("""
 <style>
@@ -54,18 +59,25 @@ html, body, [class*="css"], [data-testid="stAppViewContainer"] {
 </style>
 """, unsafe_allow_html=True)
 
-# Every browser session owns its own messages and agent conversation history.
+# Conversation state is per browser session; persistent records belong to the signed-in account.
 if "messages" not in st.session_state:
     st.session_state.messages = []
 if "chat_history" not in st.session_state:
     st.session_state.chat_history = []
 if "agent_history" not in st.session_state:
     st.session_state.agent_history = []
-if "task_history_owner_id" not in st.session_state:
-    st.session_state.task_history_owner_id = uuid.uuid4().hex
+st.session_state.task_history_owner_id = authenticated_user.id
 
 with st.sidebar:
     st.markdown("## 🤖 AI-Agents")
+    st.caption(f"الحساب: {authenticated_user.email or authenticated_user.id}")
+    if st.button("تسجيل الخروج", use_container_width=True):
+        try:
+            supabase_client.auth.sign_out()
+        finally:
+            st.session_state.pop("supabase_access_token", None)
+            st.session_state.pop("supabase_refresh_token", None)
+            st.rerun()
     st.caption("منصة موحدة لأربعة وكلاء ذكاء اصطناعي")
     mode = st.selectbox(
         "اختر طريقة العمل",
